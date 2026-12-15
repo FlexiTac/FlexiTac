@@ -52,8 +52,10 @@ fit, no entries.json, no engine.  Its state is <pre id="showcaseState">.
   in the grey pills on one line, then its reading board in the sensors' own row ("Reading board", "32 × 16 · ZIP, 50 kB ·
   CC BY-NC 4.0", between hairlines; the review of 2026-11-17: three pills had wrapped two and one), each file the served
   one at its pin (tools/flexitac_downloads.py) under its name, the sources' line as before; the window's X back
-  to the card, its Details focused.  At 390 px, light and dark: the card stacked within the window, nothing scrolling sideways, the
-  page's view drawn in its light box; no console error anywhere.  --out DIR: the pages' screenshots.
+  to the card, its Details focused.  At 390 px, light and dark: the card within the window, nothing scrolling sideways, the
+  page's view drawn in its light box; no console error anywhere.  --out DIR: the pages' screenshots.  Since the UI review of
+  2026-12-14 (7.1) the card is a banner: its picture 150 px wide (104 px beside the words at 390 px), the grippers' heading
+  48 px below it.
   Design your own (the user's decisions of 2026-11-15 and 2026-11-16: "在flexitac on xarm的details 后面，多一个按钮，generate
   sensor by yourself with cad file", named "Design your own"): on the card right after Details, on its line, as tall and
   as round, its type, the page's action blue (light and dark), white words, named "Design your own sensor in Gen by
@@ -554,13 +556,13 @@ def part_page(browser, url: str, out: Path) -> None:
         apart = {mode: picture_apart(files["card"], files[mode].resize(files["card"].size, Image.LANCZOS)) for mode in ("exploded", "assembled")}
         rp.check("1440: the card's picture is the Exploded drawing (the gripper cards' view), not the Assembled one",
                  apart["exploded"] < 2 and apart["assembled"] > 8 and library_write.SHOWCASE_SHOTS["card"][2] == "exploded", apart)
-        rp.check("1440: the card is as wide as the row, its picture a 4:5 light box on the left, its words just beside it, a fifth of the row, nothing past the window",
+        rp.check("1440: the card is as wide as the row, its picture a 4:5 light box on the left, its words just beside it, 150 px wide (a banner since the UI review of 2026-12-14, 7.1), nothing past the window",
                  near(grid["card"][2], grid["row"][2]) and near(grid["shot"][2] * 5, grid["shot"][3] * 4, 4)
                  and grid["shot"][0] < grid["text"][0] and 0 <= grid["text"][0] - (grid["shot"][0] + grid["shot"][2]) <= 1
-                 and 220 <= grid["shot"][2] <= 300 and grid["ground"] == "rgb(245, 245, 247)" and grid["wide"] <= grid["window"],
+                 and near(grid["shot"][2], 150, 1) and grid["card"][3] <= 210 and grid["ground"] == "rgb(245, 245, 247)" and grid["wide"] <= grid["window"],
                  (grid["card"], grid["shot"], grid["text"], grid["ground"]))
-        rp.check("1440: the grippers' heading 56 px below the card, as the UMI shelf's is below the grippers' last row, and in a 900 px window's first screen",
-                 grid["below"] == 56 and grid["card"][1] + grid["card"][3] + 56 < 900, (grid["below"], grid["card"][1] + grid["card"][3]))
+        rp.check("1440: the grippers' heading 48 px below the card (its margin 20 px since the UI review of 2026-12-14, 7.1), and in a 900 px window's first screen",
+                 grid["below"] == 48 and grid["card"][1] + grid["card"][3] + 48 < 900, (grid["below"], grid["card"][1] + grid["card"][3]))
         # The keyboard: Tab from the page's top to the card's Details, its one stop (the header's links come first; the
         # picture's link is no stop), Enter opens its page.
         presses = 0
@@ -728,11 +730,11 @@ def part_page(browser, url: str, out: Path) -> None:
         try:
             grid = page.evaluate(GRID)
             page.screenshot(path=str(out / f"grid.390.{scheme}.png"))
-            rp.check(f"390 {scheme}: the card within the window, its picture above its words, a 4:5 light box, centred, 60 % of the card, nothing scrolling sideways",
+            rp.check(f"390 {scheme}: the card within the window, its picture beside its words on the left (UI review 2026-12-14, 7.1), a 4:5 light box 104 px wide, nothing scrolling sideways",
                      bool(grid) and grid["card"][0] >= 0 and grid["card"][0] + grid["card"][2] <= 390 and near(grid["card"][2], grid["row"][2])
-                     and grid["shot"][1] + grid["shot"][3] <= grid["text"][1] + 1 and near(grid["shot"][2] * 5, grid["shot"][3] * 4, 4)
-                     and near(grid["shot"][0] + grid["shot"][2] / 2, grid["card"][0] + grid["card"][2] / 2, 1) and near(grid["shot"][2], 0.6 * (grid["card"][2] - 12), 2)
-                     and grid["ground"] == "rgb(245, 245, 247)" and grid["wide"] <= 390 and grid["complete"],
+                     and grid["shot"][0] + grid["shot"][2] <= grid["text"][0] + 1 and near(grid["shot"][2] * 5, grid["shot"][3] * 4, 4)
+                     and near(grid["shot"][2], 104, 1) and grid["card"][3] <= 200
+                     and grid["ground"] == CARD_GROUND[scheme] and grid["wide"] <= 390 and grid["complete"],
                      grid and (grid["card"], grid["shot"], grid["text"], grid["ground"], grid["wide"]))
             rp.check(f"390 {scheme}: Details its own size under the words, not the column's width",
                      bool(grid["details"]) and grid["details"][2][2] < 0.5 * grid["card"][2] and grid["details"][2][1] >= grid["text"][1],
@@ -747,7 +749,7 @@ def part_page(browser, url: str, out: Path) -> None:
             rp.check(f"390 {scheme}: the showcase's page in one column (the window a sheet), its view drawn Exploded in a 4:5 light box above its words, nothing scrolling sideways",
                      bool(state) and state.get("state") == "drawn" and state.get("drawn_mode") == "exploded" and info["live"]
                      and near(info["stage"][2] * 5, info["stage"][3] * 4, 4) and info["stage"][0] >= 0 and info["stage"][0] + info["stage"][2] <= 390
-                     and info["info"][1] >= info["frame"][1] + info["frame"][3] and info["ground"] == "rgb(245, 245, 247)" and info["wide"] <= 390,
+                     and info["info"][1] >= info["frame"][1] + info["frame"][3] and info["ground"] == PAGE_GROUND[scheme] and info["wide"] <= 390,
                      (state and (state.get("state"), state.get("note")), info["stage"], info["info"], info["ground"], info["wide"]))
             dark = sum(int(value) for value in re.findall(r"\d+", info["page"])[:3]) < 120
             rp.check(f"390 {scheme}: the page is {scheme}", dark == (scheme == "dark"), info["page"])
@@ -762,6 +764,10 @@ def part_page(browser, url: str, out: Path) -> None:
 # Design your own (the user's decisions of 2026-11-15 and 2026-11-16: "在flexitac on xarm的details 后面，多一个按钮，generate
 # sensor by yourself with cad file", named "Design your own"): the page's action blue in each scheme, white words.
 ACTION_BLUE = {"light": "rgb(0, 113, 227)", "dark": "rgb(0, 113, 227)"}
+# The pictures' boxes: light, or in dark (the UI review of 2026-12-14, 8.1) the card's clear on its stage and the page's
+# the stage (#2b2b2f under its spot).
+CARD_GROUND = {"light": "rgb(245, 245, 247)", "dark": "rgba(0, 0, 0, 0)"}
+PAGE_GROUND = {"light": "rgb(245, 245, 247)", "dark": "rgb(43, 43, 47)"}
 
 
 def design_ok(grid, where, document, scheme="light"):
@@ -796,11 +802,12 @@ def design_page(browser, url, out):
             page.click(".lib-design")
         page.wait_for_load_state("domcontentloaded")
         rp.wait_until(page, "() => Boolean(document.body && document.body.dataset.mode)", 60)
+        rp.wait_until(page, "() => document.title.includes(' · FlexiTac-Gen')", 30)  # the tab's title names the mode (2026-12-14)
         there = [page.url, page.title(), page.evaluate("() => document.body.dataset.mode")]
         page.go_back()
         rp.wait_until(page, "() => document.querySelectorAll('.lib-card').length > 0", 30)
         rp.check("1440: Design your own opens Gen by Surface (gen.html) in this tab, no other page; Back comes back to the Library",
-                 there == [f"{url}gen.html", "FlexiTac-Gen", "cad"] and not pages and page.url.split("?")[0] == url and page.title() == "Library · FlexiTac-Gen",
+                 there == [f"{url}gen.html", "Gen by Surface · FlexiTac-Gen", "cad"] and not pages and page.url.split("?")[0] == url and page.title() == "Library · FlexiTac-Gen",
                  (there, len(pages), page.url))
     finally:
         page.context.close()

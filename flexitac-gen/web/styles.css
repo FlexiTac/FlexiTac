@@ -47,7 +47,8 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .zoom-tools output { min-width:96px; text-align:right; color:var(--muted); font-variant-numeric:tabular-nums; }
 .view-pane { width:100%; min-height:430px; display:grid; place-items:center; }
 .view-pane:focus-visible { outline:2px solid #77cbd1; outline-offset:-2px; }
-.zoom-pane { overflow:hidden; cursor:grab; touch-action:none; user-select:none; }
+.zoom-pane { overflow:hidden; cursor:grab; touch-action:pan-y; user-select:none; }
+.zoom-pane.is-zoomed { touch-action:none; }
 .zoom-pane.is-panning { cursor:grabbing; }
 /* The padding keeps the screen-sized pin-1 ring visible beyond the view box. */
 .zoom-pane svg { width:100%; min-width:0; height:430px; padding:12px; display:block; overflow:visible; }
@@ -72,7 +73,7 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .oblique-board { position:relative; width:min(88%,calc(340px * var(--board-ratio,1.6))); transform:rotateX(var(--orbit-tilt,56deg)) rotateZ(var(--orbit-spin,-22deg)) translateY(-16px); transform-origin:center; transform-style:preserve-3d; }
 .oblique-board svg { width:100%; min-width:0; height:auto; aspect-ratio:var(--board-ratio,auto); display:block; }
 .oblique-board > svg { backface-visibility:hidden; }
-.three-d-pane:has(.oblique-board) { cursor:grab; touch-action:none; user-select:none; }
+.three-d-pane:has(.oblique-board) { cursor:grab; touch-action:pan-y; user-select:none; }
 .three-d-pane.is-orbiting { cursor:grabbing; }
 /* A board's other side (app.js boardBackSvg): turned half round and its picture mirrored back, so its features lie under
    the copper side's; each side drawn only where it faces the camera. */
@@ -134,7 +135,7 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .assembly-scene { width:min(74%,620px,calc(520px * var(--assembly-ratio))); aspect-ratio:var(--assembly-aspect); position:relative; perspective:1050px; transform-style:preserve-3d; }
 /* Its angles as the view opens are app.js's ORBIT_HOME; a drag sets them (attachOrbit). */
 .assembly-camera { position:absolute; inset:0; transform-style:preserve-3d; transform:rotateX(var(--orbit-tilt,57deg)) rotateZ(var(--orbit-spin,-20deg)) scale(.82); transform-origin:center; }
-.stacked-canvas:not(.is-plan):has(.assembly-camera) { cursor:grab; touch-action:none; user-select:none; }
+.stacked-canvas:not(.is-plan):has(.assembly-camera) { cursor:grab; touch-action:pan-y; user-select:none; }
 .stacked-canvas.is-orbiting { cursor:grabbing; }
 .stacked-canvas:focus-visible { outline:2px solid #087e8b; outline-offset:-2px; }
 .assembly-board { position:absolute; transform-style:preserve-3d; }
@@ -210,6 +211,10 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
    line on FlexiTac under them, one line where it fits. */
 .masthead-title { display:contents; }
 .masthead h1 { grid-area:title; line-height:1.1; white-space:nowrap; }
+/* FlexiTac's grid mark before the name (web/favicon.svg's shapes; the UI review of 2026-12-14, 8.2): as tall as the type, inside its line; not on a phone's
+   width, where the name already runs up to the look's toggle (the tab's icon carries it there). */
+.masthead-mark { display:inline-block; width:1em; height:1em; margin-right:.32em; vertical-align:-.15em; }
+@media (max-width:440px) { .masthead-mark { display:none; } }
 .masthead-tagline { grid-area:tagline; font-size:.86rem; line-height:1.45; color:#cfe9e6; }
 .masthead .mode-picker { grid-area:modes; justify-self:start; }
 .masthead-links { display:flex; align-items:center; gap:10px; }
@@ -234,6 +239,11 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .masthead-tagline a:hover { color:#b9e6df; }
 .masthead-tagline a:focus-visible { outline:2px solid #77cbd1; outline-offset:2px; border-radius:2px; }
 .mode-picker { position:relative; margin:0; padding:0; display:flex; border:1px solid rgba(255,255,255,.55); border-radius:999px; overflow:hidden; }
+/* Skip to main content (gen.html and index.html, the same line before their headers; the review of 2026-12-14): the
+   pages' first focusable element, out of sight until focused, then over the header's top left. */
+.skip-link:not(:focus) { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; }
+#main:focus { outline:none; }
+.skip-link:focus { position:absolute; left:12px; top:12px; z-index:100; padding:8px 14px; border-radius:8px; background:#fff; color:var(--ink); font-weight:700; text-decoration:none; }
 .mode-picker legend,.cad-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; }
 .mode-picker label { position:relative; cursor:pointer; }
 .mode-picker input,.cad-seg input { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer; }
@@ -307,6 +317,9 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .cad-loading { position:absolute; inset:0; z-index:2; display:grid; place-content:center; justify-items:center; gap:10px; pointer-events:none;
   background:rgba(248,250,251,.62); color:var(--ink); font-size:.9rem; font-weight:750; }
 .cad-loading[hidden] { display:none; }
+/* Its text centred inside the view, and on a phone under the view's tools (the engine's sentence is three lines there). */
+.cad-loading { padding:0 16px 0; text-align:center; }
+@media (max-width:640px) { .cad-loading { place-content:end center; padding-bottom:18px; } }
 .cad-spinner { width:30px; height:30px; border:3px solid #c9d8dc; border-top-color:var(--accent); border-radius:50%; animation:cad-spin .9s linear infinite; }
 @keyframes cad-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cad-spinner { animation-duration:3s; } }
@@ -341,7 +354,14 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .cad-views { position:absolute; right:12px; top:12px; z-index:3; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:calc(100% - 190px); }
 .cad-workspace .cad-views button { min-height:30px; padding:0 9px; border:1px solid #b9c8cc; border-radius:6px; background:rgba(255,255,255,.95);
   color:#33454d; font-size:.78rem; font-weight:750; box-shadow:0 1px 3px rgba(20,40,50,.14); }
-.cad-view { position:relative; height:500px; overflow:hidden; background:#f2f5f6; touch-action:none; }
+/* A narrow screen (the review of 2026-12-14, D8): the tools and the camera each folded into one button over the view
+   (gen.html .cad-fold, main.js wireFolds), opened under it; wider, the buttons hidden and nothing changes. */
+.cad-fold { display:none; }
+@media (max-width:640px) { .cad-workspace .cad-fold { display:block; position:absolute; top:12px; z-index:4; min-height:32px; padding:0 14px; }
+  .cad-fold-tools { left:12px; } .cad-fold-views { right:12px; }
+  .cad-view-wrap:not(.is-tools-open) > .cad-view-tools,.cad-view-wrap:not(.is-views-open) > .cad-views { display:none; }
+  .cad-view-tools,.cad-views { top:52px; } }
+.cad-view { position:relative; height:500px; height:clamp(320px, calc(100svh - 360px), 500px); overflow:hidden; background:#f2f5f6; touch-action:pan-y; }
 .cad-view:focus-visible { outline:2px solid #77cbd1; outline-offset:-2px; }
 .cad-view .cad-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
 .cad-view.is-dropping { outline:3px dashed var(--accent); outline-offset:-7px; }
@@ -504,7 +524,7 @@ input.fine-step::-webkit-inner-spin-button,input.fine-step::-webkit-outer-spin-b
 .mask-issues { margin:6px 0 0; padding-left:18px; }
 .mask-issues .is-error { color:var(--error); }
 .mask-note button { margin-top:7px; border:1px solid #9eafb5; background:#fff; color:var(--ink); border-radius:5px; min-height:30px; padding:0 10px; font-weight:700; font-size:.74rem; cursor:pointer; }
-@media (max-width:1200px) { .cad-view { height:430px; }
+@media (max-width:1200px) { .cad-view { height:430px; height:clamp(320px, calc(100svh - 440px), 430px); }
   .cad-verify { grid-template-columns:1fr; }.cad-status { max-width:calc(100% - 24px); } }
 @media (max-width:640px) { .cad-workspace > header { flex-direction:column; }.cad-view { height:340px; } }
 @media (max-width:520px) { .mode-picker { margin:0; } }
@@ -525,6 +545,11 @@ details[open] > summary::before { transform:rotate(90deg); }
 .advanced h2 { font-size:.86rem; margin-bottom:10px; }
 .locked .profile-badge { margin:0 0 9px; font-size:.72rem; font-weight:750; color:#354454; }
 .controls .mask-note { margin:0 0 14px; }
+/* Rectangular, two columns: the form column stays on screen as the results scroll by (UI review 2026-12-14, 5.3); the
+   divider moves to the results' side, as the column now ends with its form. */
+.to-downloads { display:block; margin:8px auto 0; border:0; padding:4px 8px; background:none; color:var(--accent); font-weight:700; cursor:pointer; }
+@media (min-width:981px) { body[data-mode="rect"] .controls { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; border-right:0; }
+  body[data-mode="rect"] .workbench { border-left:1px solid var(--line); } }
 /* CAD mode has its own steps: the rectangular form stays in the page (Generate writes into it), out of sight. */
 /* Gen by Surface: the order of work on the page's left (gen.html .flow-guide; main.js renderGuide), in sight from top
    to bottom, each step scrolling to its part on the right; done (teal), next (blue), in view (its row lit). */
@@ -541,7 +566,7 @@ body[data-mode="cad"] .flow-guide { display:block; position:sticky; top:0; align
   background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .flow-step > button:hover { background:#eef5f5; }
 .flow-step button:focus-visible { outline:2px solid #77cbd1; outline-offset:1px; }
-.flow-step.is-here > button { background:#eaf2fe; border-color:#bdd2f6; }
+.flow-step.is-here > button { background:rgba(255,255,255,.5); border-color:#d6e2e5; }
 .flow-no { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; border:2px solid #a9bcc1; background:#fff; color:#53676e; font-size:.86rem; font-weight:800; }
 .flow-step.is-done .flow-no { border-color:#075c69; background:#075c69; color:#fff; }
 .flow-step.is-next .flow-no { border-color:#2563eb; background:#2563eb; color:#fff; box-shadow:0 0 0 4px rgba(37,99,235,.15); }
@@ -550,7 +575,7 @@ body[data-mode="cad"] .flow-guide { display:block; position:sticky; top:0; align
 .flow-text > span { display:block; margin-top:3px; color:var(--muted); font-size:.76rem; line-height:1.45; }
 /* The samples under the steps (gen.html #samplePalette, main.js loadSample; the user's request of 2026-11-06): two
    columns of tiles, each a thumbnail and a name, dragged onto the 3D view or pressed; the one shown edged (is-current).
-   On a narrow page (the guide above the workspace) one row that scrolls sideways, so the steps and the view stay near. */
+   On a narrow page (the guide above the workspace) beside the steps, or under them on a phone. */
 .sample-palette { margin:12px 4px 0; padding-top:10px; border-top:1px solid var(--line); }
 .sample-palette-title { margin:0 0 2px; font-size:.86rem; line-height:1.3; }
 .sample-palette-hint { margin:0 0 6px; color:var(--muted); font-size:.7rem; line-height:1.4; }
@@ -589,8 +614,8 @@ body[data-mode="cad"] .flow-guide { display:block; position:sticky; top:0; align
   body[data-mode="cad"] .flow-guide { padding-bottom:16px; }
 }
 /* A narrow page (the guide above the workspace): beside the steps, which take no more than their own width, two
-   columns of four as on the left; on a phone one row under them that scrolls sideways, the heading and the hint on one
-   line, about 80 px in all.  Either way the workspace starts where it did without the palette, or near. */
+   columns of four as on the left; on a phone two columns of four under them as on the desktop (the review of 2026-12-14:
+   the sideways row had cut its third tile in half), the heading and the hint on one line. */
 @media (min-width:760px) and (max-width:980px) {
   body[data-mode="cad"] .flow-guide { display:grid; grid-template-columns:max-content minmax(0,1fr); column-gap:24px; align-items:start; }
   .flow-guide-title { grid-column:1 / -1; }
@@ -600,8 +625,8 @@ body[data-mode="cad"] .flow-guide { display:block; position:sticky; top:0; align
 @media (max-width:759px) {
   .sample-palette { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:8px; align-items:baseline; margin:8px 0 0; padding-top:8px; }
   .sample-palette-title,.sample-palette-hint { margin:0; }
-  .sample-grid { grid-column:1 / -1; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:138px; overflow-x:auto; gap:4px; margin:4px -3px 0; padding:3px; }
-  /* The row's tiles one height (the verification of 2026-11-06: a tile with a two-line name 32 px, the others 30 px, its
+  .sample-grid { grid-column:1 / -1; gap:4px; margin:4px -3px 0; padding:3px; }
+  /* The tiles one height (the verification of 2026-11-06: a tile with a two-line name 32 px, the others 30 px, its
      second line 3 px off the tile's bottom edge): each tile as tall as its row, 34 px, a two-line name 4 px clear of
      either edge. */
   .sample-grid > li { display:flex; }
@@ -646,7 +671,12 @@ body.cad-no-build #results { display:none; }
 .lk { display:none; }
 .lk polyline { fill:none; stroke-linejoin:round; stroke-linecap:round; }
 .lk-gap polyline { stroke:#000; }.lk-gap :is(rect,polygon) { fill:#000; }
-.look-bar { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:16px 0 -8px; font-size:.72rem; color:var(--muted); }
+.look-bar { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:0; font-size:.72rem; color:var(--muted); }
+/* The Row FPC card's title row holds the Look switch at its right (UI review 2026-12-14, 5.7); the card's line under it. */
+.previews #rowCard > header { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; align-items:center; }
+#rowCard > header > h2 { grid-column:1; grid-row:1; }
+#rowCard > header > span { grid-column:1 / -1; grid-row:2; }
+#rowCard > header > .look-bar { grid-column:2; grid-row:1; margin:-2px 0; }
 .look-bar span { font-weight:750; margin-right:2px; }
 .look-bar button { cursor:pointer; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--muted); padding:4px 8px; font-size:.72rem; font-weight:750; }
 .look-bar button[aria-pressed="true"] { color:#075c69; border-color:#b9d9db; background:#eef9f8; }
@@ -716,8 +746,14 @@ body[data-look="photo"] .look-scope :is(.oblique-board,.stacked-canvas:not(.is-p
 .cad-quick { display:flex; align-items:center; padding:12px; border-top:1px solid var(--line); background:#f6fbfa; }
 .cad-workspace .cad-quick button.cad-quick-generate { width:auto; min-width:200px; min-height:46px; padding:0 26px; border:0; border-radius:6px; background:#0b5d9c;
   color:#fff; font-size:1rem; font-weight:800; cursor:pointer; }
-.cad-workspace .cad-quick button.cad-quick-generate:hover:not(:disabled) { background:#094c80; }
-.cad-workspace .cad-quick button.cad-quick-generate:disabled { background:#e3eceb; color:#8a9a9e; cursor:default; opacity:1; }
+.cad-workspace .cad-quick button.cad-quick-generate:hover:not(:disabled,[aria-disabled="true"]) { background:#094c80; }
+.cad-workspace .cad-quick button.cad-quick-generate:disabled,.cad-workspace .cad-quick button.cad-quick-generate[aria-disabled="true"] { background:#e3eceb; color:#8a9a9e; cursor:default; opacity:1; }
+/* At work on the user's sensor (main.js renderQuick, UI review 2026-12-14 4.1): translucent, a ring turning inside before
+   its name (slower with reduced motion, as the loading veil's); theme.css keeps it blue. */
+body .cad-workspace .cad-quick button.cad-quick-generate.is-running { position:relative; opacity:.6; }
+.cad-workspace .cad-quick button.cad-quick-generate.is-running::before { content:""; position:absolute; left:22px; top:50%; width:16px; height:16px; margin-top:-8px;
+  border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; box-sizing:border-box; animation:cad-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cad-workspace .cad-quick button.cad-quick-generate.is-running::before { animation-duration:3s; } }
 .cad-quick { flex-wrap:wrap; row-gap:8px; }
 .cad-workspace .cad-quick button.cad-shrink { width:auto; margin-left:12px; }
 .cad-quick .cad-shrink-note { margin-left:12px; font-size:.82rem; }
@@ -744,6 +780,8 @@ body[data-look="photo"] .look-scope :is(.oblique-board,.stacked-canvas:not(.is-p
 .more-files > summary { font-size:.82rem; font-weight:750; color:#354454; padding:2px 0; cursor:pointer; }
 .more-files[open] > summary { margin-bottom:10px; }
 .more-files .download-actions { justify-content:flex-start; }
+body:not([data-mode="cad"]) [data-cad-save] { display:none; }
+body:not([data-mode="cad"]) .more-files .cad-also { display:none; }
 
 /* Advanced Customization in the guide (gen.html #guideCustomize, #guideSubsteps; main.js syncGuideCustomize): a small
    switch under step 2, in step with the fold on the right; open, its two steps Fit and Generate, each done or next. */

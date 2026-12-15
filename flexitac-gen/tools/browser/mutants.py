@@ -102,8 +102,8 @@ MUTANTS = [
     ("no arrow-key nudge", "js", '["ArrowUp", "ArrowDown"].includes(event.key)', '["NoSuchKey"].includes(event.key)', "part_nudges_and_advice"),
     ("late export overwrites the newer status", "js", "else if (!shown()) setStatus(", "else if (false) setStatus(", "part_downloads_and_http"),
     ("derived layout carries one board", "js", 'units: "mm", boards: result.boards}', 'units: "mm", boards: result.boards.row}', "part_downloads_and_http"),
-    ("downloads ignore the stale state", "js", "const downloadsReady = () => Boolean(state.result?.ok) && !state.busy && !isStale();",
-     "const downloadsReady = () => Boolean(state.result?.ok) && !state.busy;", "part_stale"),
+    ("downloads ignore the stale state", "js", "const downloadsReady = () => Boolean(state.result?.ok) && !state.busy && !isStale() && !state.cadStale;",
+     "const downloadsReady = () => Boolean(state.result?.ok) && !state.busy && !state.cadStale;", "part_stale"),
     ("oblique view not fitted", "js", "if (!board || !panel.getClientRects().length) return;\n    board.style.width = \"\";",
      "return;", "part_aria"),
     ("native spinner left on mm inputs", "css", "input.fine-step { appearance:textfield; -moz-appearance:textfield; }", "", "part_boot_and_limits"),
@@ -171,9 +171,20 @@ MUTANTS = [
      "  return [-Math.sin(spin) * Math.sin(tilt), -Math.cos(spin) * Math.sin(tilt), Math.cos(tilt)];\n", "part_on_part"),
     ("the sensor on the part's camera up the world's y again: the left figure's roll out of reach (M/web-on-part-camera-up)", "cad",
      "  camera.up.set(...HOME_UP);\n", "  camera.up.set(0, 1, 0);\n", "part_on_part"),
+    # (anchored with the figure's next line since 2026-12-14: the main 3D view's own arrow keys, viewer.js, read the
+    # same table, and a cad mutant's text is in exactly one file)
     ("the sensor on the part's arrow keys the other way from the left figure's (M/web-on-part-keys)", "cad",
-     "    const turn = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];\n",
-     "    const turn = {ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[event.key];\n", "part_on_part"),
+     "    const turn = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];\n    if (!turn && event.key !== \"0\") return;\n",
+     "    const turn = {ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[event.key];\n    if (!turn && event.key !== \"0\") return;\n", "part_on_part"),
+    # The 3D view by the keyboard and by a finger (viewer.js; the review of 2026-12-14, section 9).
+    ("the 3D view's arrow keys turn nothing (Shift's pan alone left)", "cad",
+     "    else if (turn[0]) controls.rotateLeft(turn[0] * KEY_TURN_DEG * DEG);\n    else controls.rotateUp(turn[1] * KEY_TURN_DEG * DEG);\n    controls.update();\n  });\n  const raycaster",
+     "    controls.update();\n  });\n  const raycaster", "part_view_gestures"),
+    ("the 3D view's Shift and arrow keys turn it as the plain ones (no pan)", "cad",
+     "    if (event.shiftKey) controls._pan(-turn[0] * controls.keyPanSpeed, -turn[1] * controls.keyPanSpeed);\n    else if (turn[0]) controls.rotateLeft",
+     "    if (turn[0]) controls.rotateLeft", "part_view_gestures"),
+    ("the 3D view takes every touch again (a finger moved up over it scrolls nothing)", "cad",
+     "  touchAction(\"pan-y\");\n", "  touchAction(\"none\");\n", "part_view_gestures"),
     # The 3D view in the studio's light (viewer.js, 2026-11-05; the catalogue's M/web-view-*, and the studio off).
     ("the 3D view's studio off: its part matte under the lights alone", "cad", "    envMap: look.environment?.texture || null, side: THREE.DoubleSide,",
      "    envMap: null, side: THREE.DoubleSide,", "part_view_look"),

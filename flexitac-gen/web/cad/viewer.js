@@ -20,6 +20,32 @@ import {OrbitControls} from "../vendor/three/OrbitControls.js";
 import {LIGHTS, lookOf, studioLights, toneMap} from "./studio.js";
 
 const CLICK_PX = 4;
+// The arrow keys turn the view by this much (degrees), as the sensor on the part's and the same way (onpart.js
+// KEY_TURN_DEG: ArrowLeft as a drag to the left, ArrowUp as a drag up); with Shift they pan it, as they did alone
+// before (UI review 2026-12-14, section 9: the two 3D views beside each other answered the arrow keys differently).
+const KEY_TURN_DEG = 5;
+const DEG = Math.PI / 180;
+// A touch turns the view once it has gone this far across (CSS px) and more across than along; a vertical swipe is the
+// page's scroll (touch-action pan-y) and turns nothing, as on the sensor on the part (onpart.js TOUCH_SLOP_PX; UI review
+// 2026-12-14, section 9: on a phone the view filled the screen's width and swallowed every swipe).
+const TOUCH_SLOP_PX = 6;
+// The base edge's dashes on the surface, [dash, gap] in the short dash of beyond the surface (setSide).
+const SIDE_DASH = [3, 1];
+// Where a board leaves the surface: a ring (a hollow circle facing the camera), its line this share of its radius.
+const LEAVE_RING = 0.3;
+// The view's ground is the style sheet's (.cad-view's background in theme.css: Apple's grey; a clear colour, no tone
+// mapping), read from the host and again when the page's look changes; GROUND while no sheet gives one.  A marker's
+// colour likewise: its own (COLORS) unless the view's sheet gives --cad-ink-<name> (a lighter one over a dark ground).
+// So a look is the style sheets' alone (UI review 2026-12-14, 8.1: this file is hashed by the Library's pictures).
+const GROUND = 0xf5f5f7;
+function cssGround(host) {
+  const rgb = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(host).backgroundColor);
+  return rgb && rgb[4] !== "0" ? (Number(rgb[1]) << 16) | (Number(rgb[2]) << 8) | Number(rgb[3]) : GROUND;
+}
+function cssInk(host, name) {
+  const value = getComputedStyle(host).getPropertyValue(`--cad-ink-${name}`).trim();
+  return /^#[0-9a-f]{6}$/i.test(value) ? parseInt(value.slice(1), 16) : COLORS[name];
+}
 const SIDE_PICK_PX = 14;
 // Near a corner (several runs within TIE_PX of the nearest on screen) the longer run wins.
 const TIE_PX = 2;
@@ -40,6 +66,7 @@ const DRAG_REACH_RADII = 8;
 const TAXEL_LIFT_MM = 0.05;
 const COLORS = {
   base: [0.8, 0.82, 0.83], hidden: [0.42, 0.45, 0.48], selected: [0.97, 0.55, 0.16], rejected: [0.86, 0.3, 0.3],
+  hinted: [0.9, 0.74, 0.58],  // the facets under the pointer (setHint): between the part's grey and the selection's orange
   outline: 0x0b3d91, side: 0xc2185b, row: 0xd7771f, column: 0x087e8b, field: 0x132033, taxel: 0x1a7f3c, stale: 0x9aa5aa,
   leave: 0x5b1a8f, hover: 0xff4fa3, border: 0x1e88e5, borderOutside: 0x546e7a, handle: 0xffffff, handleRing: 0x0d47a1,
   handleHot: 0xffb300, handleSelected: 0xe53935,
@@ -75,6 +102,22 @@ const {reflectionsOnly, studioFor} = lookOf("3D view", {studied: "3d-view studio
 // of before the look of 2026-11-05.
 const markerMaterial = parameters => new THREE.MeshBasicMaterial({...parameters, toneMapped: false});
 const lineMaterial = parameters => new THREE.LineBasicMaterial({...parameters, toneMapped: false});
+const spriteMaterial = parameters => new THREE.SpriteMaterial({...parameters, toneMapped: false});  // a marker facing the camera
+
+// The leave markers' ring: white on clear (the sprite's colour tints it), its line LEAVE_RING of its radius.
+let ringMap = null;
+function ringTexture() {
+  if (ringMap) return ringMap;
+  const px = 128; const canvas = document.createElement("canvas");
+  canvas.width = px; canvas.height = px;
+  const context = canvas.getContext("2d");
+  const line = (px / 2) * LEAVE_RING / (1 + LEAVE_RING / 2);
+  context.strokeStyle = "#fff"; context.lineWidth = line;
+  context.beginPath(); context.arc(px / 2, px / 2, px / 2 - line / 2 - 1, 0, 2 * Math.PI); context.stroke();
+  ringMap = new THREE.CanvasTexture(canvas);
+  ringMap.colorSpace = THREE.SRGBColorSpace;
+  return ringMap;
+}
 
 function dispose(object) {
   object?.traverse?.(node => {
@@ -206,7 +249,14 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
   renderer.domElement.className = "cad-canvas";
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf5f5f7);  // Apple's grey, as .cad-view in theme.css (a clear colour: no tone mapping)
+  scene.background = new THREE.Color(cssGround(host));  // .cad-view's in theme.css
+  // The page's look changed (the header's toggle sets <html data-theme>): the ground and the inked markers again.
+  new MutationObserver(() => requestAnimationFrame(() => {
+    scene.background.setHex(cssGround(host));
+    scene.traverse(node => { const name = node.material?.userData?.ink; if (name) { node.material.userData.color = cssInk(host, name); node.material.color.setHex(node.material.userData.color); } });
+    setOverlayStale(overlayStale);
+    requestRender();
+  })).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
   camera.up.set(0, 0, 1);
   const lights = studioLights(scene, camera);
@@ -216,12 +266,22 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
   let dragMaterial = null;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
-  controls.listenToKeyEvents(host);  // arrow keys pan while the view has the focus
+  // The arrow keys while the view itself has the focus (not a tool on it): a turn, with Shift a pan (KEY_TURN_DEG).
+  host.addEventListener("keydown", event => {
+    if (event.target !== host || event.altKey || event.ctrlKey || event.metaKey) return;
+    const turn = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    if (!turn) return;
+    event.preventDefault();
+    if (event.shiftKey) controls._pan(-turn[0] * controls.keyPanSpeed, -turn[1] * controls.keyPanSpeed);
+    else if (turn[0]) controls.rotateLeft(turn[0] * KEY_TURN_DEG * DEG);
+    else controls.rotateUp(turn[1] * KEY_TURN_DEG * DEG);
+    controls.update();
+  });
   const raycaster = new THREE.Raycaster();
   const sightRay = new THREE.Raycaster();  // occlusion tests (near/far set per test)
   const dragRay = new THREE.Raycaster();
   const groups = {mesh: null, outline: null, side: null, overlay: null, axes: null, hover: null, border: null, handles: null};
-  const model = {center: [0, 0, 0], radius: 1, facets: 0, hidden: new Set(), selection: [], rejected: false};
+  const model = {center: [0, 0, 0], radius: 1, facets: 0, hidden: new Set(), selection: [], rejected: false, hint: []};
   // The markers' size (the exit's and the border's tubes, their dashes, the overlay's end markers) goes with the part's
   // radius, or with a smaller one main.js gives (setMarkScale: a whole gripper's finger, its markers as on that finger
   // alone; the review of 2026-11-06); each new mesh takes its own again.
@@ -289,6 +349,7 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
     const array = colors.array;
     const fill = (facet, rgb) => { for (let j = 0; j < 9; j += 3) { array[9 * facet + j] = rgb[0]; array[9 * facet + j + 1] = rgb[1]; array[9 * facet + j + 2] = rgb[2]; } };
     for (let facet = 0; facet < model.facets; facet += 1) fill(facet, model.hidden.has(facet) ? COLORS.hidden : COLORS.base);
+    for (const facet of model.hint) if (facet >= 0 && facet < model.facets && !model.hidden.has(facet)) fill(facet, COLORS.hinted);
     const chosen = model.rejected ? COLORS.rejected : COLORS.selected;
     for (const facet of model.selection) if (facet >= 0 && facet < model.facets) fill(facet, chosen);
     colors.needsUpdate = true;
@@ -312,6 +373,7 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
     model.hidden = new Set(hiddenFacets);
     model.selection = [];
     model.rejected = false;
+    model.hint = [];
     const display = new Float32Array(positions.length);
     const normals = new Float32Array(positions.length);
     for (let facet = 0; facet < facets; facet += 1) {
@@ -353,9 +415,21 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
     model.hidden = new Set();
     model.selection = [];
     model.rejected = false;
+    model.hint = [];
     border.handles = [];
     border.hot = null;
     forgetSurface();
+  }
+
+  /**
+   * Tint facets faintly (what a click would take: main.js's hint under the pointer), or none; the selection's and the
+   * hidden facets keep their colours (UI review 2026-12-14, 4.3).
+   */
+  function setHint(facets) {
+    const next = Array.isArray(facets) ? facets : [];
+    if (next.length === model.hint.length && next.every((facet, index) => facet === model.hint[index])) return;
+    model.hint = next;
+    paint();
   }
 
   function setSelection(facets, {rejected = false} = {}) {
@@ -373,7 +447,9 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
 
   /** The selection's outer boundary (a loop of STL points in mm). */
   function setOutline(loop) {
-    replace("outline", Array.isArray(loop) && loop.length > 1 ? polyline(loop, COLORS.outline, true) : null);
+    const outline = Array.isArray(loop) && loop.length > 1 ? polyline(loop, cssInk(host, "outline"), true) : null;
+    outline?.traverse(node => { if (node.material) Object.assign(node.material.userData, {color: cssInk(host, "outline"), ink: "outline"}); });
+    replace("outline", outline);
   }
 
   /**
@@ -385,15 +461,12 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
     const outside = polylines(outsideRuns).map(run => run.map(local));
     if (!runs.length && !outside.length) { replace("side", null); return; }
     const radius = Math.max(0.15, marks() * 0.006);
-    const material = markerMaterial({color: COLORS.side});
     const group = new THREE.Group();
-    for (const run of runs) {
-      const path = new THREE.CurvePath();
-      for (let i = 0; i + 1 < run.length; i += 1) path.add(new THREE.LineCurve3(local(run[i]), local(run[i + 1])));
-      group.add(new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(1, run.length - 1) * 4, radius, 8, false), material));
-    }
-    // Dashed like the border beyond the surface (setBorder), at the exit's thickness (over the border's dashes).
+    // Long dashes on the surface (UI review 2026-12-14, section 9: the exit told from the border's solid line and the
+    // selection's outline by its shape, not by its colour alone), SIDE_DASH of the short dash of beyond the surface.
     const dash = Math.max(0.5, marks() * 0.025);
+    if (runs.length) group.add(tubes(runs.map(run => run.map(local)), radius, COLORS.side, {dash: [SIDE_DASH[0] * dash, SIDE_DASH[1] * dash]}));
+    // Dashed short like the border beyond the surface (setBorder), at the exit's thickness (over the border's dashes).
     const dashed = outside.length ? tubes(outside, radius, COLORS.side, {dash: [dash, 0.7 * dash]}) : null;
     if (dashed) group.add(dashed);
     group.userData = {segments: runs.reduce((total, run) => total + run.length - 1, 0), outsideSegments: dashed?.userData.segments || 0};
@@ -430,15 +503,17 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
     for (const key of ["row", "column"]) {
       const ends = edgeEnds(map.overlay?.[key]);
       if (!ends.length) continue;
-      // Large and in one dark colour of their own, so that they stand out against the board's line where it leaves.
-      const marker = new THREE.SphereGeometry(Math.max(0.6, marks() * 0.02), 16, 10);
-      const material = markerMaterial({color: COLORS.leave, transparent: true});
-      material.userData.color = COLORS.leave;
-      const instances = new THREE.InstancedMesh(marker, material, ends.length);
-      const matrix = new THREE.Matrix4();
-      ends.forEach((point, index) => instances.setMatrixAt(index, matrix.makeTranslation(local(point))));
-      instances.instanceMatrix.needsUpdate = true;
-      group.add(instances);
+      // Large and in one dark colour of their own, so that they stand out against the board's line where it leaves;
+      // rings facing the camera (sprites), told from the taxels' discs by their shape (UI review 2026-12-14, section 9).
+      const size = 2 * Math.max(0.6, marks() * 0.02) * (1 + LEAVE_RING / 2);
+      const material = spriteMaterial({map: ringTexture(), color: cssInk(host, "leave"), transparent: true});
+      Object.assign(material.userData, {color: cssInk(host, "leave"), ink: "leave"});
+      for (const point of ends) {
+        const ring = new THREE.Sprite(material);
+        ring.position.copy(local(point));
+        ring.scale.set(size, size, 1);
+        group.add(ring);
+      }
       markers += ends.length;
     }
     group.userData.markers = markers;
@@ -898,6 +973,7 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
   /** Editing on: the handles are shown and a left press on one drags it (no orbit); off: hidden, click and orbit as before. */
   function setBorderEditing(on) {
     border.editing = Boolean(on);
+    touchAction(border.editing ? "none" : "pan-y");
     if (!border.editing) {
       endDrag();
       setHot(null);
@@ -912,6 +988,28 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
   // phase, so they run before the orbit controls' and the click's listeners on the canvas, which then
   // never see the press, the moves or the release of a handle drag.
   const canvas = renderer.domElement;
+  // A vertical swipe scrolls the page on a touch screen; a drag across turns the view (OrbitControls set "none").  A
+  // touch's moves are held back from OrbitControls (it listens on the document; the pointer is captured to the canvas)
+  // until it has gone TOUCH_SLOP_PX across and more across than along, then the turn catches up from where the touch
+  // began (as onpart.js); a second finger (a pinch) lets every move through.  While the border is edited the view takes
+  // every touch again (a handle is dragged any way): setBorderEditing.
+  const touchAction = value => { canvas.style.touchAction = value; host.style.touchAction = value; };
+  touchAction("pan-y");
+  const touch = {id: null, x: 0, y: 0, across: false};
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    if (touch.id === null) Object.assign(touch, {id: event.pointerId, x: event.clientX, y: event.clientY, across: false});
+    else touch.across = true;
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerType !== "touch" || event.pointerId !== touch.id || touch.across || border.editing) return;
+    const across = Math.abs(event.clientX - touch.x); const along = Math.abs(event.clientY - touch.y);
+    if (across >= TOUCH_SLOP_PX && across > along) touch.across = true;
+    else event.stopPropagation();
+  });
+  const touchEnd = event => { if (event.pointerId === touch.id) touch.id = null; };
+  canvas.addEventListener("pointerup", touchEnd);
+  canvas.addEventListener("pointercancel", touchEnd);
   host.addEventListener("pointerdown", event => {
     if (event.target !== canvas || !border.editing || border.drag || event.button !== 0) return;
     const handle = pickBorder(event.clientX, event.clientY);
@@ -1105,7 +1203,7 @@ export function createViewer(host, {onClick = null, probe = false} = {}) {
   dragMaterial = SOFTWARE_RENDERER.test(info.renderer) ? diffuseMaterial() : null;
   resize();
   return {
-    setMesh, clear, setSelection, setOutline, setSide, setOverlay, setMarkScale, setOverlayStale, view, lookAt, setClearance, pick, project, nearestRun, nearestPoint, resize,
+    setMesh, clear, setSelection, setHint, setOutline, setSide, setOverlay, setMarkScale, setOverlayStale, view, lookAt, setClearance, pick, project, nearestRun, nearestPoint, resize,
     nearestVisiblePoint, isVisible, setHoverRun, setBorder, setBorderHandles, pickHandle, pickBorder, onBorderDrag, setBorderEditing, pixels,
     info: () => ({...info, overlayTaxels: groups.overlay?.userData.taxels || 0, overlayMarkers: groups.overlay?.userData.markers || 0,
       hoverRun: Boolean(groups.hover), sideSegments: groups.side?.userData.segments || 0, sideOutsideSegments: groups.side?.userData.outsideSegments || 0, borderSegments: groups.border?.userData.segments || 0, borderOutsideSegments: groups.border?.userData.outsideSegments || 0,

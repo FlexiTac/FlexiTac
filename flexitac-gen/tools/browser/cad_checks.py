@@ -110,7 +110,7 @@ sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from rp import DARK_CHOICE, DONE, GEN_URL, RECT_URL, SCRATCH, SHOTS, URL, check, figure_controls, pin1_shapes, pin1_strokes, set_look, stacked_bare, stacked_pin1, summary, unfold, wait_until  # noqa: E402
+from rp import DARK_CHOICE, DONE, GEN_URL, RECT_URL, SCRATCH, SHOTS, URL, check, figure_controls, leave_freely, pin1_shapes, pin1_strokes, set_look, stacked_bare, stacked_pin1, summary, unfold, wait_until  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SOFT = ROOT / "asset" / "soft_gripper_finger.stl"
@@ -139,10 +139,12 @@ def served(content_type, body):
     return handler
 
 
-def new_page(browser, width=1440, height=900, folded=False):
-    context = browser.new_context(viewport={"width": width, "height": height}, accept_downloads=True)
+def new_page(browser, width=1440, height=900, folded=False, touch=False):
+    context = browser.new_context(viewport={"width": width, "height": height}, accept_downloads=True,
+                                  **({"has_touch": True, "is_mobile": True, "device_scale_factor": 2} if touch else {}))
     if not folded:
         unfold(context)
+    leave_freely(context)
     page = context.new_page()
     for pattern, content_type, body in ROUTES:
         page.route(pattern, served(content_type, body))
@@ -235,7 +237,7 @@ def open_cad(page, caps=64, default_part=False):
 # whether its controls are in sight.
 QUICK = """() => { const button = document.getElementById('cadQuickGenerate');
     return {row: [...document.getElementById('cadQuick').querySelectorAll('button, p, a')].filter(node => !node.hidden).map(node => node.textContent.trim()),
-            shown: button.checkVisibility(), generate: !button.disabled, title: button.title, customize: document.getElementById('cadCustomize').open,
+            shown: button.checkVisibility(), generate: !(button.disabled || button.getAttribute('aria-disabled') === 'true'), title: button.title, customize: document.getElementById('cadCustomize').open,
             hidden: Object.fromEntries(['cadSides', 'cadPitch', 'cadFit', 'cadProposalWrap', 'cadGenerate'].map(id => [id, document.getElementById(id).checkVisibility()]))}; }"""
 # The 3D view's status and loading veil (gen.html #cadStatus, #cadLoading): the status's text (None when hidden),
 # whether it lies in the view's bottom-right corner (within 20 px of its right and bottom edges), the veil and its text,
@@ -330,6 +332,12 @@ TOOL_MENU = """() => {
     menu: box(document.getElementById('cadViewTools')), camera: box(document.querySelector('.cad-views')),
     cameraRows: new Set([...document.querySelectorAll('.cad-views button')].map(b => Math.round(b.getBoundingClientRect().top))).size};
 }"""
+FOLDS = """() => { const view = document.getElementById('cadView').getBoundingClientRect();
+  const under = document.elementFromPoint(view.left + view.width / 2, view.top + view.height / 2);
+  return {shown: ['cadViewTools', 'cadViews'].map(id => document.getElementById(id).checkVisibility()),
+          buttons: ['cadToolsFold', 'cadViewsFold'].map(id => { const b = document.getElementById(id); return [b.checkVisibility() ? b.textContent : null, b.getAttribute('aria-expanded')]; }),
+          middle: under && under.closest('#cadView') ? 'cadView' : under && (under.id || under.className)};
+}"""
 TOOL_NAMES = ["Select a surface", "Base edge", "Edit border", "Undo", "Clear", "Remove model"]
 BLUE_FILL = "rgb(0, 113, 227)"
 
@@ -347,13 +355,25 @@ def part_tool_menu(browser):
         page = new_page(browser, width=width, height=900 if width == 1440 else 844, folded=True)  # as a visitor sees it
         open_cad(page)
         page.locator("#cadView").scroll_into_view_if_needed()
+        if width == 390:
+            # A narrow screen (the review of 2026-12-14, D8): the menu and the camera folded into one button each, the
+            # part in sight between them; each button opens its group, a touch on the part folds them again.
+            folded = page.evaluate(FOLDS)
+            check("tool menu 390: the menu and the camera folded, two buttons Tools and Camera at the view's top corners, the view's middle the part's",
+                  folded["shown"] == [False, False] and folded["buttons"] == [["Tools", "false"], ["Camera", "false"]]
+                  and folded["middle"] == "cadView", folded)
+            page.click("#cadToolsFold"); page.click("#cadViewsFold"); page.wait_for_timeout(100)
+            opened = page.evaluate(FOLDS)
+            check("tool menu 390: each button opens its group (aria-expanded true)",
+                  opened["shown"] == [True, True] and [b[1] for b in opened["buttons"]] == ["true", "true"], opened)
         menu = page.evaluate(TOOL_MENU)
         rows = menu["rows"]
         names = [row["name"] for row in rows]
         roles = [page.get_by_role("radio", name=name, exact=True).count() for name in TOOL_NAMES[:2]] + \
                 [page.get_by_role("button", name=name, exact=True).count() for name in TOOL_NAMES[2:]]
-        check(f"tool menu {width}: the rows' names as before, the numbers and the word aria-hidden (the radios and the buttons found by role and name)",
-              names == TOOL_NAMES and roles == [1] * 6 and menu["hidden"] == ["1", "2", "Optional"], (names, roles, menu["hidden"]))
+        check(f"tool menu {width}: the rows' names as before, the numbers, Base edge's edge (none with no model, UI review 2026-12-14 4.4) "
+              "and the word aria-hidden (the radios and the buttons found by role and name)",
+              names == TOOL_NAMES and roles == [1] * 6 and menu["hidden"] == ["1", "2", "", "Optional"], (names, roles, menu["hidden"]))
         numbered = [(row["no"]["text"], row["no"]["box"], row["label"], row["box"]) for row in rows[:2] if row["no"]]
         column = min(row["label"]["left"] for row in rows[2:])
         check(f"tool menu {width}: Select a surface numbered 1 and Base edge 2, each a circle centred on its row before its label, "
@@ -384,6 +404,11 @@ def part_tool_menu(browser):
         if width == 1440 and SOFT.exists():
             load(page, SOFT)
             candidate(page, 1)
+            named_edge = page.evaluate("() => { const n = document.getElementById('cadToolEdge'); return [n.textContent, n.checkVisibility(), "
+                                       "n.getBoundingClientRect().right <= n.closest('label').getBoundingClientRect().right]; }")
+            auto = page.text_content('#cadSides label:has(input[value="auto"])').strip()
+            check("tool menu 1440: a face selected, Base edge's row names the edge Auto uses ('2 Base edge · Side k', as Auto (Side k)), inside its row",
+                  named_edge[0].startswith("· Side ") and auto == f"Auto ({named_edge[0][2:]})" and named_edge[1] and named_edge[2], (named_edge, auto))
             page.click('#cadTools label:has(input[value="edge"])'); page.wait_for_timeout(100)
             edge = page.evaluate(TOOL_MENU)["rows"]
             page.click('#cadTools label:has(input[value="grow"])'); page.wait_for_timeout(100)
@@ -398,8 +423,272 @@ def part_tool_menu(browser):
                   and editing[2]["name"] == "Done editing" and named == 1 and not editing[2]["word"]["shown"] and editing[0]["no"]["fill"] != BLUE_FILL
                   and done[2]["name"] == "Edit border" and done[2]["word"]["shown"] and done[0]["no"]["fill"] == BLUE_FILL,
                   ([row["no"]["fill"] for row in edge[:2]], editing[2], editing[0]["no"], done[2]))
+        if width == 390:
+            box = page.locator("#cadView").bounding_box()
+            page.mouse.click(box["x"] + box["width"] * 0.9, box["y"] + box["height"] * 0.75); page.wait_for_timeout(200)
+            again = page.evaluate(FOLDS)
+            check("tool menu 390: a touch on the view folds both again", again["shown"] == [False, False], again)
         check(f"tool menu {width}: no console errors", not errors_of(page), errors_of(page))
         page.close()
+
+
+def part_face_keys(browser):
+    """Faces by the keyboard (the review of 2026-12-14, D12): with the 3D view focused on the default part, ] and [ step
+    through the server's ranked candidate faces, each drawn as a selection with its rank and area in the view's status,
+    the selection itself untouched; Escape draws the selection again; Enter selects the face stepped to as a click does
+    (its part's facets, no sensor built); nothing is added to the page."""
+    page = new_page(browser, folded=True)
+    page.goto(GEN_URL)
+    wait_until(page, DONE, 60)
+    wait_until(page, DEFAULT_SETTLED, 120)
+    count = page.evaluate("() => document.querySelectorAll('body *').length")
+    before = state(page)["selection"]
+    page.focus("#cadView")
+    seen = []
+    for key in ("]", "]", "["):
+        page.keyboard.press(key)
+        wait_until(page, IDLE, 30); page.wait_for_timeout(200)
+        seen.append(page.inner_text("#cadStatus"))
+    kept = state(page)["selection"]
+    ranked = len(state(page)["candidates"]["flat"])
+    check("face keys: ] and [ step through the ranked faces (Face 1, 2, then 1 of the list, with its area), the selection untouched",
+          [text.split(",")[0] for text in seen] == [f"Face 1 of {ranked}", f"Face 2 of {ranked}", f"Face 1 of {ranked}"]
+          and all(text.endswith("mm²: Enter selects it.") for text in seen) and kept == before, (seen, before, kept))
+    check("face keys: nothing added to the page while stepping", page.evaluate("() => document.querySelectorAll('body *').length") == count)
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    check("face keys: Escape puts the status back as it was", page.inner_text("#cadStatus") == "UMI-Soft-Gripper-Finger.stl loaded", page.inner_text("#cadStatus"))
+    page.keyboard.press("]"); wait_until(page, IDLE, 30)
+    page.keyboard.press("]"); wait_until(page, IDLE, 30); page.wait_for_timeout(200)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300); wait_until(page, IDLE, 60); page.wait_for_timeout(300)
+    after = state(page)
+    check("face keys: Enter selects the face stepped to as a click would (a new selection, the default's sensor not rebuilt)",
+          after["selection"] and after["selection"] != before and page.evaluate("() => document.activeElement.id") == "cadView", (before, after["selection"]))
+    check("face keys: no console errors", not errors_of(page), errors_of(page))
+    page.close()
+
+
+def part_address(browser):
+    """The design in the address (the review of 2026-12-14, 4.6 and D13).  A sample's address alone selects nothing, as
+    ever; the face clicked, a base edge chosen and a changed option are written beside ?sample (no history entry); a
+    reload puts them back and builds nothing, and Generate sensor then builds that design; a face that is not the part's
+    is left out and said; another sample drops the face; the default part's address stays bare while nothing differs,
+    and with an option saved it shows its own face with that option, unbuilt."""
+    page = new_page(browser, folded=True)
+    search = "() => location.search"
+    page.goto(GEN_URL + "?sample=arx-x5")
+    wait_until(page, DONE, 60)
+    at_rest(page); page.wait_for_timeout(600)
+    bare = [page.evaluate(search), state(page)["selection"], page.evaluate("() => history.length")]
+    box = page.locator("#cadView").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+    wait_until(page, IDLE, 60); page.wait_for_timeout(400)
+    chosen = state(page)["selection"]
+    faced = page.evaluate(search)
+    check("address: a sample's own address selects nothing; the face clicked is written beside it (face=<its seed facet>), no history entry",
+          bare[:2] == ["?sample=arx-x5", None] and chosen and re.fullmatch(r"\?sample=arx-x5&face=\d+(\.(surface|smooth|stretch))?", faced or "")
+          and page.evaluate("() => history.length") == bare[2], (bare, faced, chosen))
+    page.evaluate("() => { document.getElementById('cadCustomize').open = true; }")
+    page.fill("#cadPitch", "3"); page.dispatch_event("#cadPitch", "change"); page.wait_for_timeout(300)
+    kept = page.evaluate(search)
+    check("address: a changed option follows (set=pitch_mm:3), the page's defaults are not written", kept == faced + "&set=pitch_mm:3", kept)
+    page.reload()
+    wait_until(page, DONE, 60)
+    at_rest(page); page.wait_for_timeout(800)
+    back = state(page)
+    surface = lambda s: str(s["generated_build_id"] or "").startswith("surface-")  # a sensor of this mode built (not the page's own first rectangle)
+    check("address: a reload puts the face and the option back and builds nothing (the same facets selected, Pitch 3, no sensor built, Generate sensor on "
+          "and asking for the press, the address as it was)",
+          back["selection"] == chosen and page.input_value("#cadPitch") == "3" and not surface(back) and back["quick"]["generate"]
+          and back["quick"]["text"].startswith("Face selected") and page.evaluate(search) == kept,
+          (back["selection"], page.input_value("#cadPitch"), back["generated_build_id"], back["quick"], page.evaluate(search)))
+    page.click("#cadQuickGenerate")
+    at_rest(page); page.wait_for_timeout(400)
+    built = state(page)
+    check("address: Generate sensor then builds that design (3 mm pitch on that face)", surface(built) and "· 3 mm pitch ·" in built["quick"]["text"]
+          and page.evaluate(search) == kept, (built["generated_build_id"], built["quick"]))
+    # Another sample: the face goes with the part before; the option, still 3, stays written.
+    page.click('#samplePalette [data-sample="i2rt-yam"]')
+    wait_until(page, "() => JSON.parse(document.getElementById('cadState').textContent).mesh?.name === 'i2rt-yam.stl'", 60)
+    at_rest(page); page.wait_for_timeout(500)
+    check("address: another sample drops the face of the one before (its own address, the option kept)",
+          page.evaluate(search) == "?sample=i2rt-yam&set=pitch_mm:3" and state(page)["selection"] is None, page.evaluate(search))
+    check("address: no console errors", not errors_of(page), errors_of(page))
+    page.close()
+    # A face that is not this part's: nothing selected, said; the address no longer carries it.
+    page = new_page(browser, folded=True)
+    page.goto(GEN_URL + "?sample=arx-x5&face=99999999")
+    wait_until(page, DONE, 60)
+    at_rest(page); page.wait_for_timeout(600)
+    check("address: a face that is not the part's is left out and said, the address the sample's again",
+          state(page)["selection"] is None and "is not one of this part's" in page.inner_text("#cadStatus") and page.evaluate(search) == "?sample=arx-x5",
+          (page.inner_text("#cadStatus"), page.evaluate(search)))
+    page.close()
+    # The default part: bare while nothing differs (its sensor built at once); with an option saved, its own face and
+    # border with that option, nothing built.
+    page = new_page(browser, folded=True)
+    page.goto(GEN_URL)
+    wait_until(page, DONE, 60)
+    wait_until(page, DEFAULT_SETTLED, 120); page.wait_for_timeout(500)
+    plain = state(page)
+    check("address: the default part's address stays bare (its sensor built at once, nothing of it written)",
+          page.evaluate(search) == "" and surface(plain), (page.evaluate(search), plain["generated_build_id"]))
+    page.goto(GEN_URL + "?set=pitch_mm:3")
+    wait_until(page, DONE, 60)
+    at_rest(page); page.wait_for_timeout(800)
+    saved = state(page)
+    check("address: with an option saved the default part shows its own face (the same facets, its border) with that option, and builds nothing",
+          saved["selection"] == plain["selection"] and saved["border"] and saved["border"]["edited"] and page.input_value("#cadPitch") == "3"
+          and not surface(saved) and saved["quick"]["generate"] and page.evaluate(search) == "?set=pitch_mm:3",
+          (saved["selection"], saved["border"] and saved["border"]["edited"], saved["generated_build_id"], saved["quick"], page.evaluate(search)))
+    check("address: no console errors (the default part)", not errors_of(page), errors_of(page))
+    # The user's own file is in no address (no ?part, ?sample, face, edge or set), so leaving the page with its sensor
+    # built and its Gerbers not both saved asks once for that build; with both saved, or for a sample, it never asks.
+    leaving = "() => { const event = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(event); return event.defaultPrevented; }"
+    quiet = [state(page)["unsaved_build"], page.evaluate(leaving)]
+    load(page, ROOT / "web" / "library" / "meshes" / "arx-x5.stl")
+    box = page.locator("#cadView").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+    wait_until(page, IDLE, 60); page.wait_for_timeout(300)
+    own = [page.evaluate(search), state(page)["unsaved_build"]]
+    page.click("#cadQuickGenerate")
+    at_rest(page); page.wait_for_timeout(400)
+    made = state(page)
+    asked = [page.evaluate(leaving), page.evaluate(leaving)]
+    page.evaluate("""id => ['top-gerber', 'bottom-gerber'].forEach(kind => document.dispatchEvent(new CustomEvent('fpc:exported', {detail: {kind, build_id: id}})))""",
+                  made["generated_build_id"])
+    page.wait_for_timeout(200)
+    check("address: the user's own file is in no address (bare, the option it kept aside), and leaving with its sensor built and its Gerbers not "
+          "saved asks once for that build; a part the page can fetch again, a file with nothing built or both Gerbers saved never ask",
+          quiet == [None, False] and own == ["", None] and made["generated_build_id"] and made["unsaved_build"] == made["generated_build_id"]
+          and asked == [True, False] and state(page)["unsaved_build"] is None, (quiet, own, made["generated_build_id"], made["unsaved_build"], asked))
+    page.close()
+
+
+def part_hint(browser):
+    """The hint under the pointer (the review of 2026-12-14, 4.3): with Select a surface, the face a click would take is
+    tinted faintly on the part and the pointer is a hand; none off the part, over the selection, with the Base edge tool
+    or once pressed; a click then selects that face (the server's answer), and nothing is added to the page."""
+    page = new_page(browser, folded=True)
+    page.goto(GEN_URL + "?sample=arx-x5")
+    wait_until(page, DONE, 60)
+    at_rest(page)
+    page.wait_for_timeout(800)
+    count = page.evaluate("() => document.querySelectorAll('body *').length")
+    box = page.locator("#cadView").bounding_box()
+    centre = (box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+    cursor = "() => document.querySelector('#cadView canvas').style.cursor"
+    def over(x, y):
+        page.mouse.move(x - 3, y - 2); page.mouse.move(x, y); page.wait_for_timeout(350)
+        return [state(page)["hint"], page.evaluate(cursor)]
+    clear = page.locator("#cadView canvas").screenshot()
+    on = over(*centre)
+    tinted = page.locator("#cadView canvas").screenshot()
+    off = over(box["x"] + box["width"] * 0.5, box["y"] + box["height"] - 10)
+    check("hint: over the part the face under the pointer is tinted (its facets, the view drawn anew) and the pointer a hand; off the part neither",
+          on[0] > 1 and on[1] == "pointer" and tinted != clear and off == [0, ""], (on, off))
+    over(*centre)
+    page.check('input[name="cadTool"][value="edge"]', force=True); page.wait_for_timeout(200)
+    edge = [state(page)["hint"], page.evaluate(cursor)]
+    page.check('input[name="cadTool"][value="grow"]', force=True)
+    check("hint: none with the Base edge tool", edge == [0, ""] and over(*centre)[0] == on[0], edge)
+    check("hint: nothing added to the page", page.evaluate("() => document.querySelectorAll('body *').length") == count)
+    page.mouse.down(); page.wait_for_timeout(250)
+    pressed = state(page)["hint"]
+    page.mouse.up()
+    wait_until(page, IDLE, 60); page.wait_for_timeout(300)
+    chosen = state(page)
+    again = over(centre[0] + 4, centre[1] + 3)
+    check("hint: gone at the press; the click selects the face (the server's answer, as many facets as were tinted on this flat face) and "
+          "over the selection there is no hint", pressed == 0 and chosen["selection"] and chosen["selection"]["facets"] == on[0] and again == [0, ""],
+          (pressed, chosen["selection"], on, again))
+    check("hint: no console errors", not errors_of(page), errors_of(page))
+    page.close()
+
+
+def part_view_gestures(browser):
+    """The 3D view by the keyboard and by a finger (the review of 2026-12-14, section 9).  With the view focused the arrow
+    keys turn it (ArrowRight undoes ArrowLeft) and with Shift they pan it, the page not scrolling and the selection
+    untouched; on a phone a finger moved up over the view scrolls the page and leaves the view as it was, a finger moved
+    across turns the view and scrolls nothing, and a tap still selects the face under it."""
+    from PIL import Image, ImageChops
+
+    def picture(page):
+        return Image.open(io.BytesIO(page.locator("#cadView canvas").screenshot())).convert("RGB")
+
+    def changed(a, b):
+        """The share of the view's pixels that differ visibly between two pictures."""
+        histogram = ImageChops.difference(a, b).convert("L").histogram()
+        return sum(histogram[25:]) / (a.size[0] * a.size[1])
+
+    # A turn or a pan by two key presses redraws the part's edges (about 0.8 % of the view's pixels on this part); the
+    # view put back is the same picture.
+    MOVED, STILL = 0.003, 0.0005
+
+    page = new_page(browser, folded=True)
+    page.goto(GEN_URL + "?sample=arx-x5")
+    wait_until(page, DONE, 60)
+    at_rest(page)
+    page.wait_for_timeout(800)
+    page.focus("#cadView")
+    home = picture(page)
+    seen = {}
+    for name, keys in (("left", ("ArrowLeft", "ArrowLeft")), ("back", ("ArrowRight", "ArrowRight")), ("up", ("ArrowUp", "ArrowUp")), ("down", ("ArrowDown", "ArrowDown")),
+                       ("shift left", ("Shift+ArrowLeft", "Shift+ArrowLeft"))):
+        for key in keys:
+            page.keyboard.press(key)
+        page.wait_for_timeout(500)
+        seen[name] = picture(page)
+    moved = {"left": changed(home, seen["left"]), "back": changed(home, seen["back"]), "up": changed(home, seen["up"]), "down": changed(home, seen["down"]),
+             "shift left": changed(home, seen["shift left"]), "pan is not the turn": changed(seen["left"], seen["shift left"])}
+    check("view gestures: the arrow keys turn the focused view (ArrowRight undoes ArrowLeft, ArrowDown ArrowUp), with Shift they pan it; the page "
+          "does not scroll and nothing is selected",
+          moved["left"] > MOVED and moved["up"] > MOVED and moved["back"] < STILL and moved["down"] < STILL and moved["shift left"] > MOVED
+          and moved["pan is not the turn"] > MOVED and page.evaluate("scrollY") == 0 and state(page)["selection"] is None, (moved, state(page)["selection"]))
+    check("view gestures: no console errors (keys)", not errors_of(page), errors_of(page))
+    page.close()
+
+    page = new_page(browser, 390, 844, folded=True, touch=True)
+    page.goto(GEN_URL + "?sample=arx-x5")
+    wait_until(page, DONE, 60)
+    at_rest(page)
+    page.wait_for_timeout(800)
+    cdp = page.context.new_cdp_session(page)
+
+    def finger(x0, y0, x1, y1, steps=12):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]})
+        for i in range(1, steps + 1):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * i / steps, "y": y0 + (y1 - y0) * i / steps}]})
+            page.wait_for_timeout(16)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_timeout(600)
+
+    def centred():
+        page.evaluate("() => document.getElementById('cadView').scrollIntoView({block: 'center'})"); page.wait_for_timeout(400)
+        box = page.locator("#cadView").bounding_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, page.evaluate("scrollY")
+
+    x, y, top = centred()
+    before = picture(page)
+    finger(x, y + 60, x, y - 120)
+    scrolled = page.evaluate("scrollY") - top
+    page.evaluate("y => scrollTo(0, y)", top); page.wait_for_timeout(300)
+    kept = changed(before, picture(page))
+    x, y, top = centred()
+    finger(x - 60, y + 40, x + 80, y + 44)
+    across = (page.evaluate("scrollY") - top, changed(before, picture(page)))
+    check("view gestures: on a phone a finger moved up over the view scrolls the page (the view as it was), a finger moved across turns the "
+          "view and scrolls nothing; the view's touch-action is pan-y",
+          scrolled > 100 and kept < STILL and across[0] == 0 and across[1] > MOVED
+          and page.evaluate("() => getComputedStyle(document.querySelector('#cadView canvas')).touchAction") == "pan-y", (scrolled, kept, across))
+    x, y, top = centred()
+    none = state(page)["selection"]
+    page.touchscreen.tap(x, y)
+    wait_until(page, IDLE, 60); page.wait_for_timeout(400)
+    tapped = state(page)["selection"]
+    check("view gestures: a tap selects the face under the finger", none is None and bool(tapped) and tapped["facets"] > 0, (none, tapped))
+    check("view gestures: no console errors (phone)", not errors_of(page), errors_of(page))
+    page.close()
 
 
 # At rest: nothing in flight, Generate sensor not at work, no model loading, the default part's build over.
@@ -419,6 +708,15 @@ def facet_centroid(path, facet):
     data = Path(path).read_bytes()
     values = struct.unpack("<9f", data[84 + 50 * facet + 12:84 + 50 * facet + 48])
     return [round((values[k] + values[k + 3] + values[k + 6]) / 3, 3) for k in range(3)]
+
+
+# Every file button of a generated sensor (disabled or not): the Downloads card's seven, Advanced's five saves.
+FILES = ("() => [...document.querySelectorAll('[data-export], [data-download]'), ...['cadSavePlacement', 'cadSaveMap', 'cadSaveCsv', "
+         "'cadSaveWrap', 'cadSaveSim'].map(id => document.getElementById(id))].map(button => button.disabled)")
+STALE_DOWNLOADS = "Settings changed: press Generate sensor to update the files."
+# Advanced Customization's five saves again under Downloads > More files (UI review 2026-12-14, 4.6), disabled as their twins.
+TWINS = ("() => [...document.querySelectorAll('#moreFiles [data-cad-save]')].map(button => "
+         "(button.disabled === document.getElementById(button.dataset.cadSave).disabled ? button.disabled : 'differs'))")
 
 
 def part_one_step(browser):
@@ -451,13 +749,38 @@ def part_one_step(browser):
           s["ops"] == 1 and s["selection"] and round(s["selection"]["area_mm2"], 1) == 1823.0 and s["proposals"] == 0 and len(page.generate) == builds
           and s["generated_build_id"] == first["generated_build_id"] and s["quick"]["kind"] == "todo"
           and s["quick"]["text"] == "Face selected (1823.0 mm²): Generate sensor to put the sensor on it." and s["quick"]["generate"] and off, (s["selection"], s["quick"], off))
-    page.click("#cadQuickGenerate"); page.wait_for_timeout(300); at_rest(page)
+    files = page.evaluate(FILES)
+    check("one step: after the face change one rule for every download (UI review 4.2): the Downloads card's buttons and Advanced's "
+          "five saves all off, both notes the same line",
+          s["design_stale"] and not s["downloads"] and len(files) == 12 and all(files)
+          and page.inner_text("#downloadNote") == page.text_content("#cadDownloadNote") == STALE_DOWNLOADS, (s["design_stale"], files))
+    page.click("#cadQuickGenerate"); page.wait_for_timeout(300)
+    # At work it keeps its name and the blue, translucent, a ring turning inside (UI review 2026-12-14, 4.1), not the off look.
+    working = page.evaluate("""() => { const b = document.getElementById('cadQuickGenerate'); const c = getComputedStyle(b);
+        return [b.textContent, b.classList.contains('is-running'), b.getAttribute('aria-busy'), c.backgroundColor, c.opacity, getComputedStyle(b, '::before').animationName]; }""")
+    check("one step: while it works Generate sensor is blue and translucent with a ring turning inside, still named Generate sensor",
+          working[:3] == ["Generate sensor", True, "true"] and working[3] == "rgb(0, 113, 227)" and working[4] == "0.6" and working[5] == "cad-spin", working)
+    at_rest(page)
+    # Keyboard and screen reader (UI review 2026-12-14, 4.1): built, the focus is still on the button (off by aria-disabled
+    # while it holds it), and the reason it is off is its description; elsewhere the focus goes, it is disabled.
+    held = page.evaluate("""() => { const b = document.getElementById('cadQuickGenerate'); const why = document.getElementById(b.getAttribute('aria-describedby') || '-');
+        return [document.activeElement?.id, b.getAttribute('aria-disabled'), why ? why.textContent : null, b.title]; }""")
+    page.focus("#cadUndo")
+    moved_off = page.evaluate("() => document.getElementById('cadQuickGenerate').disabled")
+    check("one step: built, the focus stays on Generate sensor (aria-disabled), described by why it is off; disabled once the focus moves on",
+          held[0] == "cadQuickGenerate" and held[1] == "true" and held[2] == held[3] and held[2].endswith("checks pass on the part.") and moved_off, (held, moved_off))
     s = state(page)
     check("one step: Generate sensor fits the face and generates its proposal #1, mapped onto the part, every check passing; the "
           "line says what the sensor is, Generate sensor off again",
           s["proposal"] and s["proposal"]["rank"] == 1 and s["generated_build_id"] == s["proposal"]["build_id"] != first["generated_build_id"]
-          and s["verification"]["ok"] and s["quick"]["kind"] == "ok" and s["quick"]["text"].startswith("90 taxels in a 19 × 31 field") and not s["quick"]["generate"],
+          and s["verification"]["ok"] and s["quick"]["kind"] == "ok" and s["quick"]["text"].startswith("84 taxels in a 20 × 32 field") and not s["quick"]["generate"],
           (s["generated_build_id"], s["quick"]))
+    # The status pill reports the build the user asked for (UI review 2026-12-14, 4.1); the default part's says "loaded".
+    # The fin's side takes 84 taxels square to its base edge (Board rotation none, the default since the user's decision of
+    # 2026-12-15; 90 in a 19 x 31 field turned 10 degrees with Auto, the default before).
+    check("one step: the status pill says the user's sensor, '84 taxels · all N checks pass' (the default part's said 'name loaded')",
+          s["status"]["shown"] == f"84 taxels · all {s['verification']['total']} checks pass" and first["status"]["shown"] == f"{DEFAULT_PART_FILE.name} loaded",
+          (s["status"], first["status"]))
     moved = s["generated_build_id"]
     builds = len(page.generate)
     page.mouse.click(x, y); page.wait_for_timeout(600); at_rest(page)
@@ -478,16 +801,44 @@ def part_one_step(browser):
     s = state(page)
     check("one step: with Advanced Customization open a changed option runs nothing (the proposals stale, the sensor as it was)",
           s["customize"] and s["fit_stale"] and s["generated_build_id"] == undone, (s["customize"], s["fit_stale"], s["generated_build_id"]))
+    files = page.evaluate(FILES)
+    check("one step: the changed option makes the shown build stale (UI review 4.2): every button of the Downloads card and "
+          "Advanced's five saves off, one line saying why",
+          s["design_stale"] and all(files) and len(files) == 12 and not s["downloads"]
+          and page.inner_text("#downloadNote") == page.inner_text("#cadDownloadNote") == STALE_DOWNLOADS, (s["design_stale"], files))
+    check("one step: meanwhile the build's taxels on the part and its checks under On the part are greyed (setOverlayStale)",
+          "is-stale" in page.get_attribute("#cadVerify", "class"), page.get_attribute("#cadVerify", "class"))
+    check("one step: and Rectangular's banner (its build id, its Regenerate) stays hidden in Gen by Surface", page.is_hidden("#staleBanner"),
+          page.is_hidden("#staleBanner"))
+    check("one step: the five saves' twins under Downloads > More files are off as well", page.evaluate(TWINS) == [True] * 5, page.evaluate(TWINS))
     page.click("#cadCustomize > summary"); page.wait_for_timeout(1000)
     s = state(page)
     check("one step: closed again, still nothing runs; the line says the settings changed, Generate sensor lit",
           not s["customize"] and s["fit_stale"] and s["generated_build_id"] == undone and s["quick"]["text"] == "Settings changed: Generate sensor to update it."
-          and s["quick"]["generate"], s["quick"])
+          and s["quick"]["generate"] and s["status"]["shown"] == "Settings changed" and s["guide"] == ["done", "next", "todo"], (s["quick"], s["status"], s["guide"]))
     page.click("#cadQuickGenerate"); page.wait_for_timeout(300); at_rest(page)
     s = state(page)
-    check("one step: Generate sensor applies the option (3.0 mm pitch, generated and mapped)",
+    check("one step: Generate sensor applies the option (3 mm pitch, generated and mapped)",
           not s["fit_stale"] and s["generated_build_id"] not in (undone, None) and s["fit_options"]["pitch_mm"] == 3
-          and s["verification"]["ok"] and "· 3.0 mm pitch ·" in s["quick"]["text"], (s["generated_build_id"], s["quick"]))
+          and s["verification"]["ok"] and "· 3 mm pitch ·" in s["quick"]["text"], (s["generated_build_id"], s["quick"]))
+    files = page.evaluate(FILES)
+    check("one step: after the new build the Downloads card's buttons are back, nothing greyed", not s["design_stale"] and s["downloads"] and not any(files)
+          and "is-stale" not in page.get_attribute("#cadVerify", "class") and page.evaluate(TWINS) == [False] * 5
+          and page.inner_text("#downloadNote").startswith(f"Build {s['generated_build_id']}."), (s["design_stale"], files))
+    page.click("#moreFiles > summary")
+    name, data = save(page, '#moreFiles [data-cad-save="cadSaveCsv"]')
+    check("one step: Taxel map CSV under More files saves the build's taxel map", name.startswith(s["generated_build_id"]) and name.endswith(".csv")
+          and data.startswith(b"row,column,"), name)
+    page.click("#moreFiles > summary")
+    # Step 3 "Send to manufacture" is done once both Gerber ZIPs of the build are saved (UI review 2026-12-14, 4.1).
+    guides = []
+    for kind in ("top-gerber", "bottom-gerber"):
+        with page.expect_download(timeout=120000):
+            page.click(f'[data-export="{kind}"]')
+        page.wait_for_timeout(300)
+        guides.append(state(page)["guide"])
+    check("one step: step 3 stays next after the top Gerber ZIP and is done once the bottom one is saved too",
+          guides == [["done", "done", "next"], ["done", "done", "done"]], guides)
     page.evaluate("() => { const c = document.getElementById('cadPitch'); c.value = '2'; c.dispatchEvent(new Event('input', {bubbles: true})); }")
     if SOFT.exists():
         built = s["generated_build_id"]
@@ -597,6 +948,10 @@ def part_rect_unchanged(browser):
                          "row_electrode_width_mm", "column_electrode_width_mm", "top_tail_length_mm",
                          "bottom_tail_length_mm", "connector_side", "row_fpc_position", "scan_order",
                          "trace_width_mm", "trace_space_mm", "connector", "routing"] and body.get("routing") == {"row_sides": "both"}, list(body))
+    # Rectangular's own 16 x 16 comes back after Gen by Surface (UI review 2026-12-14, 3.4: it came back as 32 / 12, stale).
+    page.fill("#rows", "16"); page.fill("#columns", "16"); page.click("#generate"); page.wait_for_timeout(60)
+    wait_until(page, DONE, 60)
+    own = page.get_attribute("#status", "data-build")
     page.click("#modeCad")
     wait_until(page, "() => JSON.parse(document.getElementById('cadState').textContent).webgl !== 'not loaded'", 30)
     switched = page.evaluate("() => [document.body.dataset.mode, document.getElementById('cadWorkspace').hidden, location.hash, document.querySelectorAll('#cadView canvas').length]")
@@ -605,6 +960,8 @@ def part_rect_unchanged(browser):
     page.click("#modeRect")
     back = page.evaluate("() => [document.body.dataset.mode, document.getElementById('cadWorkspace').hidden, location.hash]")
     check("switch back: data-mode rect, workspace hidden, #rect", back == ["rect", True, "#rect"], back)
+    kept = page.evaluate("() => [document.getElementById('rows').value, document.getElementById('columns').value, document.getElementById('status').dataset.build, document.getElementById('staleBanner').hidden]")
+    check("switch back: Rectangular keeps its own last design (16 x 16, its build shown, not stale)", kept == ["16", "16", own, True] and own.startswith("tactile-fpc-16x16-"), kept)
     check("rect part: no console errors", not errors_of(page), errors_of(page))
     page.close()
 
@@ -630,6 +987,7 @@ def part_default_cad(browser):
     s = state(page)
     info = page.evaluate("() => [document.body.dataset.mode, document.getElementById('cadWorkspace').hidden, location.hash, document.getElementById('modeCad').checked]")
     check("default: the app opens in Gen by Surface (no hash, the workspace shown, Gen by Surface checked)", info == ["cad", False, "", True], info)
+    check("default: the tab's title 'Gen by Surface · FlexiTac-Gen' (UI review 2026-12-14, section 10)", page.title() == "Gen by Surface · FlexiTac-Gen", page.title())
     check("default: the UMI fin-ray finger is loaded (UMI-Soft-Gripper-Finger.stl, 3624 facets, mm, watertight)",
           s["default_part"] == "loaded" and s["mesh"] is not None and s["mesh"]["name"] == "UMI-Soft-Gripper-Finger.stl"
           and s["mesh"]["facets"] == 3624 and s["mesh"]["unit"] == "mm" and s["mesh"]["watertight"], (s["default_part"], s["mesh"]))
@@ -656,15 +1014,40 @@ def part_default_cad(browser):
     # the Downloads section's); everything else under Advanced Customization, folded.
     quick = page.evaluate(QUICK)
     check("default: under the 3D view Generate sensor alone, in sight and off (nothing to generate), its title saying what the "
-          "sensor is (\"32 × 12 = 384 taxels · 2.0 mm pitch · all 12 checks pass on the part.\"); Advanced Customization folded, the "
+          "sensor is (\"384 taxels · 32 × 12 · 2 mm pitch · all 12 checks pass on the part.\"); Advanced Customization folded, the "
           "base edge, the settings, Fit, the proposals and Generate out of sight",
           quick["row"] == ["Generate sensor"] and quick["shown"] and quick["generate"] is False
-          and quick["title"] == "32 × 12 = 384 taxels · 2.0 mm pitch · all 12 checks pass on the part." and s["quick"]["kind"] == "ok"
+          and quick["title"] == "384 taxels · 32 × 12 · 2 mm pitch · all 12 checks pass on the part." and s["quick"]["kind"] == "ok"
           and not quick["customize"] and not any(quick["hidden"].values()) and s["customize"] is False, quick)
+    # The wheel over the 3D view scrolls the page, Ctrl with it zooms (UI review 2026-12-14, 4.6).
+    page.evaluate("() => window.scrollTo(0, 0)"); page.wait_for_timeout(200)
+    box = page.locator("#cadView").bounding_box()
+    before = page.locator("#cadView").screenshot()
+    page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + min(box["height"] * 0.5, 120)); page.mouse.wheel(0, 300); page.wait_for_timeout(400)
+    scrolled = page.evaluate("() => scrollY")
+    page.evaluate("() => window.scrollTo(0, 0)"); page.wait_for_timeout(300)
+    still = page.locator("#cadView").screenshot() == before
+    page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + min(box["height"] * 0.5, 120))
+    page.keyboard.down("Control"); page.mouse.wheel(0, -200); page.keyboard.up("Control"); page.wait_for_timeout(400)
+    zoomed = page.evaluate("() => scrollY") == 0 and page.locator("#cadView").screenshot() != before
+    page.click('[data-cad-view="iso"]'); page.wait_for_timeout(300)
+    check("default: the wheel over the 3D view scrolls the page and leaves the view; Ctrl with the wheel zooms, the page still",
+          scrolled > 0 and still and zoomed, (scrolled, still, zoomed))
+    hint = page.inner_text("#cadCustomizeHint")
+    check("default: Advanced Customization's bar shows the current values, 'pitch 2 mm · tails 20 mm · base edge auto (Side 0)' "
+          "(UI review 2026-12-14, 4.4)", hint == "pitch 2 mm · tails 20 mm · base edge auto (Side 0)", hint)
     page.click("#cadCustomize > summary"); page.wait_for_timeout(300)
+    page.fill("#cadPitch", "1.5"); page.dispatch_event("#cadPitch", "input")
+    page.fill("#cadTailExtension", "25"); page.dispatch_event("#cadTailExtension", "input"); page.wait_for_timeout(200)
+    hint = page.inner_text("#cadCustomizeHint")
+    page.fill("#cadPitch", "2.0"); page.dispatch_event("#cadPitch", "input")
+    page.fill("#cadTailExtension", "20"); page.dispatch_event("#cadTailExtension", "input"); page.wait_for_timeout(200)
+    check("default: the bar's values follow the settings (pitch 1.5, tails 25: 'pitch 1.5 mm · tails 25 mm · …'; back to 2 mm and 20 mm)",
+          hint.startswith("pitch 1.5 mm · tails 25 mm · base edge auto (Side ")
+          and page.inner_text("#cadCustomizeHint") == "pitch 2 mm · tails 20 mm · base edge auto (Side 0)", (hint, page.inner_text("#cadCustomizeHint")))
     auto = page.inner_text('#cadSides label:has(input[value="auto"])').strip()
-    check("default: Auto names its edge only: 'Auto (Border edge 0)', the edge across the face toward the mount (how it chooses in its tooltip)",
-          auto == "Auto (Border edge 0)" and "chosen: Border edge 0" in page.get_attribute('#cadSides label:has(input[value="auto"])', "title"), auto)
+    check("default: Auto names its edge only: 'Auto (Side 0)', the edge across the face toward the mount (how it chooses in its tooltip)",
+          auto == "Auto (Side 0)" and "chosen: Side 0" in page.get_attribute('#cadSides label:has(input[value="auto"])', "title"), auto)
     # Its fit is shipped (web/vendor/umi/default-fit.json): no fit request goes to the server, the sensor shows at once.
     check("default: its fit is the shipped one (no /api/surface/fit request)",
           s["fit_source"] == "shipped" and not any(url.endswith("/api/surface/fit") for url in page.surface), (s["fit_source"], page.surface))
@@ -687,13 +1070,18 @@ def part_default_cad(browser):
         return {title: document.getElementById('flowGuideTitle').textContent, steps: steps.map(li => li.querySelector('strong').textContent),
                 classes: steps.map(li => li.classList.contains('is-done') ? 'done' : li.classList.contains('is-next') ? 'next' : 'todo'),
                 here: steps.findIndex(li => li.classList.contains('is-here')) + 1, left: box.right <= work.left + 1, top: Math.round(box.top), height: Math.round(box.height),
-                current: document.querySelector('#cadGuide [aria-current=step] strong')?.textContent}; }"""
+                current: document.querySelector('#cadGuide [aria-current=step] strong')?.textContent,
+                facts: steps.map(li => li.querySelector('.flow-fact')?.textContent ?? null)}; }"""
     guide = page.evaluate(GUIDE)
     check("default: on the page's left the guide 'Design a FlexiTac sensor for your own robot': Load your gripper, Generate the sensor, "
           "Send to manufacture, the first two done and the last one next, step 1 in view",
           guide["title"] == "Design a FlexiTac sensor for your own robot" and guide["left"]
           and guide["steps"] == ["Load your gripper", "Generate the sensor", "Send to manufacture"]
           and guide["classes"] == s["guide"] == ["done", "done", "next"] and guide["current"] == "Send to manufacture" and guide["here"] == 1, (guide, s["guide"]))
+    # A finished step shows the one fact it produced in place of its instruction (UI review 2026-12-14, 4.1).
+    check("default: steps 1 and 2 done each show their fact, the face's file and area and the sensor's taxels and pitch",
+          guide["facts"] == [f"{DEFAULT_PART_FILE.name} · face {round(s['selection']['area_mm2']):,} mm²",
+                             f"{s['proposal']['taxels']} taxels · 2 mm pitch", ""], guide["facts"])
     walked = []
     for step, target in ((2, "cadQuick"), (3, "downloadsTitle")):
         page.click(f'#cadGuide .flow-step[data-step="{step}"] button'); page.wait_for_timeout(1200)
@@ -811,6 +1199,31 @@ def part_default_cad(browser):
               and s["selection"] is None and len(page.generate) == 1, (s["mesh"], s["status"], s["loading"], s["default_build"], len(page.generate)))
         check("default part (a file first): no console errors", not errors_of(page), errors_of(page))
         page.close()
+    # The static site's first load (the review of 2026-12-14, 3.10): while its engine loads (web/backend.js, browser
+    # mode; here a stand-in whose engine is ready when the check says so) the veil names the engine, not the model.
+    page = new_page(browser)
+    page.route("**/static/backend.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body=ENGINE_STAND_IN))
+    page.goto(GEN_URL)
+    wait_until(page, "() => !document.getElementById('cadLoading').hidden", 30)
+    page.wait_for_timeout(500)
+    veil = page.evaluate(STATUS_PLACE)
+    page.screenshot(path=f"{SHOTS}/cad_engine_loading.png")
+    page.evaluate("() => window.fpcEngineReady()")
+    wait_until(page, DEFAULT_SETTLED, 120)
+    after = page.evaluate(STATUS_PLACE)
+    check("default (static site): while the in-browser engine loads the 3D view says \"Loading the generator into this browser "
+          "(about 7 MB the first time; nothing is uploaded)…\"; once it is ready the part loads and the veil goes",
+          veil["veil"] and veil["veilText"] == ENGINE_LOADING and not after["veil"], (veil, after))
+    check("default (static site): no console errors", not errors_of(page), errors_of(page))
+    page.close()
+
+
+# web/backend.js in browser mode, its engine held until window.fpcEngineReady() (part_default_cad).
+ENGINE_LOADING = "Loading the generator into this browser (about 7 MB the first time; nothing is uploaded)…"
+ENGINE_STAND_IN = """"use strict";
+(() => { let done; const ready = new Promise(resolve => { done = resolve; });
+  window.apiBackend = {mode: "browser", ready}; window.fpcEngineReady = () => done(true);
+  window.apiFetch = async (path, init) => { await ready; return fetch(path, init); }; })();"""
 
 
 def part_soft(browser):
@@ -1616,9 +2029,15 @@ def part_row_sides(browser):
               (sent.get("routing"), result.get("ok"), result.get("manifest", {}).get("row_bus")))
     page.select_option("#rowSides", "both")
     page.wait_for_timeout(150)
+    asked = len(page.surface)
     page.click("#modeCad")
     page.wait_for_timeout(300); settle(page)
     check("row sides: back in CAD mode the field shows the kept choice", page.is_visible("#rowSides") and page.input_value("#rowSides") == "both", page.input_value("#rowSides"))
+    # The mode's own build is put back and mapped once (the review of 2026-12-14, 3.4: put back by app.js and mapped by
+    # its "fpc:result", it was mapped a second time by the mode's entry, which met the server at the first: a 503).
+    maps = [url.rsplit("/", 1)[-1] for url in page.surface[asked:]]
+    check("row sides: back in CAD mode the build put back is mapped onto the part once (one surface request, no busy server)",
+          maps == ["map"] and state(page)["retries"] == 0, (maps, state(page)["retries"]))
     s = generate_and_wait(page)
     sent = page.generate[-1][0]
     check("row sides: CAD Generate rebuilds the proposal's side (right) and verifies it", (sent.get("routing") or {}).get("row_sides") == "right"
@@ -1737,6 +2156,24 @@ def part_drop(browser):
     s = state(page)
     check("drop: an impossible setting (20 mm edge margin on a 20 mm face) reports E_SURFACE_NO_FIT with the rejected candidates",
           s["error"] == "E_SURFACE_NO_FIT" and s["proposals"] == 0 and "Rejected candidates" in page.inner_text("#cadFitNote"), (s["error"], page.inner_text("#cadFitNote")))
+    check("drop: the status says it in one sentence, what to do, the code last (UI review 2026-12-14, section 10)",
+          page.inner_text("#cadStatus") == "No sensor fits this face at 2 mm. Click a larger face, or set a smaller pitch. (E_SURFACE_NO_FIT)", page.inner_text("#cadStatus"))
+    # A refusal that would repeat (UI review 2026-12-14, 4.3): Generate sensor off until the face or a setting changes.
+    repeat = state(page)["quick"]["generate"]
+    page.fill("#cadEdgeMargin", "1"); page.dispatch_event("#cadEdgeMargin", "input"); page.wait_for_timeout(300)
+    changed = state(page)["quick"]["generate"]
+    check("drop: after the refusal Generate sensor is off for the same inputs, on again once a setting changes", repeat is False and changed is True, (repeat, changed))
+    plain = page.evaluate("""async () => { const {plainError} = await import('/static/cad/api.js'); return [
+        plainError({code: 'E_SURFACE_NO_FIT', message: 'x'}, {pitch: 1.5}), plainError({code: 'E_SURFACE_NO_FIT', message: 'x'}),
+        plainError({code: 'E_SURFACE_NOT_DISK', message: 'x'}), plainError({code: 'E_BROWSER_ENGINE', message: 'x'}),
+        plainError({code: 'E_CLIENT_STL', message: 'Not an STL file (neither binary nor ASCII).'}),
+        plainError({code: 'E_CLIENT_STL', message: 'The STL holds no facet.'}), plainError({code: 'E_SURFACE_BORDER', message: 'x'}), plainError(null)]; }""")
+    check("drop: plainError words the four refusals and keeps every other text", plain == [
+        "No sensor fits this face at 1.5 mm. Click a larger face, or set a smaller pitch. (E_SURFACE_NO_FIT)",
+        "No sensor fits this face. Click a larger face, or set a smaller pitch. (E_SURFACE_NO_FIT)",
+        "This selection has holes or several pieces. Undo, then click one smooth face. (E_SURFACE_NOT_DISK)",
+        "The generator did not load. Reload the page. (E_BROWSER_ENGINE)",
+        "This is not an STL file. Export the part as STL. (E_CLIENT_STL)", None, None, None], plain)
     page.fill("#cadEdgeMargin", "0")
     page.select_option("#cadUnit", "cm")
     wait_until(page, "() => { const s = JSON.parse(document.getElementById('cadState').textContent); return s.busy.length === 0 && s.mesh.unit === 'cm' && s.selection; }", 30)
@@ -1750,7 +2187,7 @@ def part_drop(browser):
     page.wait_for_timeout(300)
     s = state(page)
     check("drop: a file that is not an STL is refused with a message, the loaded mesh stays",
-          s["error"] == "E_CLIENT_STL" and s["mesh"]["name"] == "box.stl" and "not loaded" in page.inner_text("#cadStatus"), (s["error"], page.inner_text("#cadStatus")))
+          s["error"] == "E_CLIENT_STL" and s["mesh"]["name"] == "box.stl" and page.inner_text("#cadStatus") == "This is not an STL file. Export the part as STL. (E_CLIENT_STL)", (s["error"], page.inner_text("#cadStatus")))
     check("drop part: no unexpected console errors", not errors_of(page, allowed=("status of 422",)), errors_of(page, allowed=("status of 422",)))
     page.close()
 
@@ -1882,14 +2319,22 @@ def part_template_roundtrip(browser):
     generic_build = result.get("manifest", {}).get("build_id")
     page.click("#modeCad")
     page.wait_for_timeout(400); settle(page)
+    wait_until(page, "() => { const s = JSON.parse(document.getElementById('cadState').textContent); return s.busy.length === 0 && s.verification !== null; }", 60)
     s = state(page)
-    check("roundtrip: back in CAD, the Rectangular build is reported as a template mismatch, never verified, no downloads",
-          s["generated_build_id"] == generic_build != proposal_build and s["map_error"] == "E_CLIENT_TEMPLATE_MISMATCH" and s["verification"] is None
-          and not s["downloads"] and "Downloads are ready" not in page.inner_text("#cadStatus"), (s, page.inner_text("#cadStatus")))
-    check("roundtrip: CAD mode takes its template back, so the form is stale against the generic build",
-          not page.evaluate("() => document.getElementById('staleBanner').hidden") and "surface" in page.inner_text("#profileBadge").lower(), page.inner_text("#profileBadge"))
-    s = generate_and_wait(page)
-    check("roundtrip: Generate again rebuilds the proposal and verifies it", s["generated_build_id"] == proposal_build and s["verification"]["ok"] and s["downloads"], s)
+    # Each mode keeps its own last design (UI review 2026-12-14, 3.4): back in CAD mode its own build comes back, mapped and
+    # verified, the form its own (not stale), the downloads ready; the Rectangular build waits for Rectangular mode.
+    check("roundtrip: back in CAD, its own build is back (verified, downloads ready), not the Rectangular build",
+          s["generated_build_id"] == proposal_build != generic_build and s["map_error"] is None and s["verification"]["ok"] and s["downloads"], s)
+    check("roundtrip: CAD mode takes its template and its form back, so nothing is stale",
+          page.evaluate("() => document.getElementById('staleBanner').hidden") and "surface" in page.inner_text("#profileBadge").lower(), page.inner_text("#profileBadge"))
+    page.click("#modeRect"); page.wait_for_timeout(400)
+    check("roundtrip: Rectangular mode gets its own build back, not stale",
+          page.get_attribute("#status", "data-build") == generic_build and page.evaluate("() => document.getElementById('staleBanner').hidden"),
+          page.get_attribute("#status", "data-build"))
+    page.click("#modeCad"); page.wait_for_timeout(400); settle(page)
+    wait_until(page, "() => { const s = JSON.parse(document.getElementById('cadState').textContent); return s.busy.length === 0 && s.verification !== null; }", 60)
+    s = state(page)
+    check("roundtrip: and back in CAD once more, the proposal's build verified with its downloads", s["generated_build_id"] == proposal_build and s["verification"]["ok"] and s["downloads"], s)
     check("roundtrip part: no unexpected console errors", not errors_of(page), errors_of(page))
     page.close()
 
@@ -2535,8 +2980,8 @@ def part_on_part(browser):
             page.screenshot(path=f"{SHOTS}/cad_on_part_390.png")
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_timeout(300)
-    # Dark mode (the header's toggle on, 2026-11-06): the figure's pane stays a light lightbox, its drawing on it unchanged
-    # (the canvas transparent over it).  The pane centred in the window (scrolled "if needed" from the 390 px run it had
+    # Dark mode (the header's toggle on, 2026-11-06): the figure's pane is a dark stage since the UI review of 2026-12-14
+    # (8.1, the second step; a light lightbox before), its drawing on it unchanged (the canvas transparent over it).  The pane centred in the window (scrolled "if needed" from the 390 px run it had
     # stayed 6 px above the window's top since its controls went into its frame on 2026-11-06, its top rows black in the shot).
     set_look(page, "dark")
     page.evaluate("() => document.getElementById('sensorOnPart').scrollIntoView({block: 'center'})")
@@ -2544,8 +2989,8 @@ def part_on_part(browser):
     corners = pane_corners(page, "#sensorOnPart", f"{SHOTS}/cad_on_part_dark.png")
     set_look(page, "light")
     page.wait_for_timeout(200)
-    check("on part: dark: the figure's pane stays light (its four corners' mean sRGB 220 or more), the figure drawn over it",
-          len(corners) == 4 and min(corners) >= 220 and state(page)["on_part"]["state"] == "drawn", corners)
+    check("on part: dark: the figure's pane a dark stage (its four corners' mean sRGB between 30 and 60, the gradient's edge), the figure drawn over it",
+          len(corners) == 4 and 30 <= min(corners) and max(corners) <= 60 and state(page)["on_part"]["state"] == "drawn", corners)
     # Rectangular mode: the registration alone at the card's width; back in Gen by Surface, drawn again at once.
     draws = state(page)["on_part"]["draws"]
     page.click("label:has(#modeRect)")
@@ -2655,7 +3100,8 @@ def part_older_browser(browser):
             same = {key: value for key, value in old.items() if key != "api"} == {key: value for key, value in new.items() if key != "api"}
             check(f"older browser {width}: {label}'s build without Element.checkVisibility shown as with it (valid, both boards' 2D views, "
                   "the registration's boards, both DRC tables, no console error)",
-                  old["api"] == "undefined" and new["api"] == "function" and same and old["status"].startswith("Valid build")
+                  old["api"] == "undefined" and new["api"] == "function" and same
+                  and (old["status"].startswith("Valid build") or re.match(r"\d+ × \d+ · [0-9.]+ mm · (\d+) of \1 checks pass$", old["status"]))
                   and all(old["boards"]) and old["stacked"] == 2 and all(old["drc"]) and not old["errors"]
                   and old["build"] == ("done" if url == GEN_URL else None), (old, new))
 
@@ -3016,12 +3462,24 @@ def part_view_look(browser):
           and ((selected.get("sheen") or {}).get("share") or 0) >= 0.5, {"studio": home.get("studio"), "buffer": home.get("buffer"), "selected": selected})
     check("view look: the selected area in its orange at the home view, about as light as before the look (R over G over B, R - B 110 or "
           "more; luma 160 to 190, 178.6 before)", rgb[0] > rgb[1] > rgb[2] and rgb[0] - rgb[2] >= 110 and 160 <= luma(rgb) <= 190, (rgb, luma(rgb)))
-    markers = home.get("markers") or {}
+    # The markers read a little closer (three Ctrl + wheel steps toward the middle, every marker still in the view): at the
+    # home view the base edge's tube is about 1.5 px thick, so its most common pixel is the GPU's partial coverage of it
+    # (146, 18, 69 = 0.75 of its colour) as soon as the framing moves by a pixel (the camera bar 2 px lower: UI review
+    # 2026-12-14, section 8), while its whole pixels keep its own colour.
+    box = page.locator("#cadView").bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    for _ in range(3):
+        page.keyboard.down("Control"); page.mouse.wheel(0, -100); page.keyboard.up("Control")
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(300)
+    markers = (page.evaluate(VIEW_LOOK) or {}).get("markers") or {}
     drawn = {name: (markers.get(name) or {}).get("rgb") for name in ("border", "side", "overlay")}
     check("view look: the markers drawn unlit in their own colours (the border, the base edge, the taxels: viewer.js COLORS in sRGB, within "
           "a level) over the view's grey (#f5f5f7)",
           all(drawn[name] and max(abs(a - b) for a, b in zip(drawn[name], MARKER_RGB[name])) <= 1 for name in drawn)
           and home.get("background") == VIEW_GREY, (drawn, home.get("background")))
+    check("view look: the camera's whole-model button reads All (Advanced's Fit fits the sensor: UI review 2026-12-14, section 10)",
+          page.inner_text('[data-cad-view="iso"]') == "All", page.inner_text('[data-cad-view="iso"]'))
     page.click('[data-cad-view="iso"]')
     page.wait_for_timeout(300)
     fit = page.evaluate(VIEW_LOOK) or {}
@@ -3077,8 +3535,12 @@ def part_view_look(browser):
     page.wait_for_timeout(300)
     dark = page.evaluate(VIEW_LOOK) or {}
     page.locator("#cadView").screenshot(path=f"{SHOTS}/cad_view_look_dark.png")
-    check("view look: dark mode: the drawing stays light (the view's grey behind the part)", dark.get("background") == VIEW_GREY, dark.get("background"))
+    # (A dark stage since the UI review of 2026-12-14, 8.1: the view takes its ground from .cad-view's, #2b2b2f in dark.)
     set_look(page, "light")
+    page.wait_for_timeout(300)
+    lit = (page.evaluate(VIEW_LOOK) or {}).get("background")
+    check("view look: dark mode: the view's ground the dark stage's (#2b2b2f behind the part), the view's grey again with the light look",
+          dark.get("background") == [43, 43, 47] and lit == VIEW_GREY, (dark.get("background"), lit))
     # Three models loaded (the asset meshes), then the first again: no texture left behind (the studio made once).
     memory = [(page.evaluate(VIEW_LOOK) or {}).get("memory")]
     for path in (SOFT, CRANK, SOFT):
@@ -3192,7 +3654,11 @@ BOARD_ROWS = """() => ({labels: [...document.querySelectorAll('#orderBoard dt')]
     links: [...document.querySelectorAll('#readingBoard a')].map(a => [a.getAttribute('href'), a.getAttribute('download'), a.getAttribute('target')]),
     shown: document.getElementById('orderBoard').checkVisibility(),
     before: Boolean(document.getElementById('orderBoard').compareDocumentPosition(document.getElementById('manufacturingNote')) & Node.DOCUMENT_POSITION_FOLLOWING)})"""
-BOARD_GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db"
+# The reading board's row (UI review 2026-12-14): its board, its pieces, each tail's socket, greyed with the downloads.
+BOARD_ROW = """() => { const cell = document.getElementById('readingBoard'); return [cell.dataset.board, cell.textContent,
+    document.getElementById('boardSockets').textContent, cell.classList.contains('is-stale')]; }"""
+BOARD_GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv"
+BOARD_DOCS = "https://flexitac.github.io/doc/get-started/customize/#order"
 
 
 def board_links(board):
@@ -3202,19 +3668,29 @@ def board_links(board):
 
 def part_reading_board(browser):
     """Step 3's Ordering and fabrication and Reading board (the user's answer of 2026-11-17, "gen也加入reading board"; web/boards.js,
-    app.js showBoard): in both modes, from the form's rows, columns and connector pins (the review of 2026-11-17: the
-    board the tails plug into), following each change."""
+    app.js showBoard): in both modes, from the last build's tails (the review of 2026-11-17: the board the tails plug
+    into; UI review 2026-12-14: the build's, not the form's, greyed with the downloads, each tail's socket under it)."""
     page = new_page(browser, folded=True)
     open_cad(page, caps=None, default_part=True)
     settle(page)
     seen = page.evaluate(BOARD_ROWS)
     check("reading board: Gen by Surface's default sensor (12 x 32): over the Ordering notes, 'Ordering and fabrication' (the FlexiTac "
           "fabrication guide, a new tab) and 'Reading board' '32 × 16 · ZIP, 50 kB · CC BY-NC 4.0', its bundle and notice",
-          seen == {"labels": ["Ordering and fabrication", "Reading board"], "guide": [BOARD_GUIDE, "_blank", "FlexiTac fabrication guide"],
+          seen == {"labels": ["Order settings", "Ordering and fabrication", "Reading board"], "guide": [BOARD_GUIDE, "_blank", "FlexiTac fabrication guide"],
                    "text": "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0", "key": "32x16", "links": board_links("32x16"), "shown": True, "before": True}, seen)
     # The review of 2026-11-17: the Ordering notes' own link to the guide (2026-11-06) is the row now, the guide linked once.
     linked = page.evaluate("(href) => [...document.querySelectorAll('.downloads a')].filter(a => a.getAttribute('href') === href).length", BOARD_GUIDE)
     check("reading board: the guide linked once in step 3 (the row; the Ordering notes no longer repeat it)", linked == 1, linked)
+    # UI review 2026-12-14, D4: beside the guide, the FlexiTac docs' "Order, build and read it", a new tab.
+    row = page.evaluate("""() => [...[...document.querySelectorAll('#orderBoard div')].find(div => div.querySelector('dt').textContent === 'Ordering and fabrication')
+        .querySelectorAll('a')].map(a => [a.getAttribute('href'), a.target, a.textContent])""")
+    check("reading board: Ordering and fabrication links the guide, then the docs' 'How to order, build and read it' (a new tab)",
+          row == [[BOARD_GUIDE, "_blank", "FlexiTac fabrication guide"], [BOARD_DOCS, "_blank", "How to order, build and read it"]], row)
+    # UI review 2026-12-14 (3.9, 6.1): the board cards say each tail's lines and width, not channels or a connector.
+    metas = page.evaluate("() => [document.getElementById('rowMeta').textContent, document.getElementById('columnMeta').textContent]")
+    check("reading board: the default sensor's cards: 'TOP FPC · 32 lines · tail 16.5 mm' and 'BOTTOM FPC · 12 lines · tail 6.5 mm', each with its outline",
+          metas[0].startswith("TOP FPC · 32 lines · tail 16.5 mm · ") and metas[1].startswith("BOTTOM FPC · 12 lines · tail 6.5 mm · ")
+          and not any("channel" in meta or "connector" in meta for meta in metas), metas)
     with page.expect_download(timeout=60000) as info:
         page.click("#readingBoard a[download]")
     download = info.value
@@ -3223,40 +3699,40 @@ def part_reading_board(browser):
     check("reading board: its ZIP is the 32 x 16 bundle as served, under its name",
           path.read_bytes() == (ROOT / "web" / "vendor" / "flexitac-reader" / "FlexiTac_reading_board_32x16.zip").read_bytes()
           and download.suggested_filename == "FlexiTac_reading_board_32x16.zip", download.suggested_filename)
-    # Rectangular: the same section; each edit of rows names its board at once (no Generate).
+    # Rectangular (UI review 2026-12-14, 3.7): the row follows the last build, not the form: an edit keeps the built
+    # sensor's board and greys it with the downloads, Generate names the new design's board, each tail's socket under it
+    # and the size the firmware reads (the 32 x 32 board's state in its place).
     page.click("#modeRect")
     page.wait_for_timeout(300)
-    walked = []
     kept = page.evaluate("() => [document.getElementById('rows').value, document.getElementById('columns').value]")
-    for field, value in (("columns", "32"), ("rows", "16"), ("rows", "17"), ("rows", "32"), ("columns", "33"), ("columns", "16"), ("columns", "")):
-        page.fill(f"#{field}", value)
-        page.dispatch_event(f"#{field}", "input")
-        page.wait_for_timeout(150)
-        walked.append([field, value, page.evaluate(f"() => [({BOARD_ROWS})().key, document.getElementById('readingBoard').textContent]")])
-    check("reading board: Rectangular (the form the default sensor's, 32 x 12), each edit names its board at once with no Generate: 32 columns "
-          "the 32 x 32 board, then 16 rows the 32 x 16, 17 and 32 rows the 32 x 32, 33 columns none, 16 the 32 x 16 again, an empty field none",
-          kept == ["32", "12"] and [entry[2] for entry in walked] == [
-              ["32x32", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0"], ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"],
-              ["32x32", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0"], ["32x32", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0"],
-              ["none: more than 32 lines", "none (more than 32 lines)"], ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"], ["", "—"]], (kept, walked))
-    for field, value in zip(("rows", "columns"), kept):
-        page.fill(f"#{field}", value)
-        page.dispatch_event(f"#{field}", "input")
-    # The connector pins (More options' Connector size; the review of 2026-11-17): tails sized to 32 and 32 pins plug into
-    # the 32 x 32 board, to 32 and 16 into the 32 x 16, to 32 and 20 into none; empty again, the lines' board.
+    walked = [page.evaluate(BOARD_ROW)]
     page.evaluate("() => ['formCustomize', 'formAdvanced'].forEach(id => { document.getElementById(id).open = true; })")
-    pinned = []
-    for field, value in (("rowPins", "32"), ("columnPins", "32"), ("columnPins", "16"), ("columnPins", "20"), ("columnPins", ""), ("rowPins", "")):
-        page.fill(f"#{field}", value)
-        page.dispatch_event(f"#{field}", "input")
-        page.wait_for_timeout(150)
-        pinned.append([field, value, page.evaluate(f"() => [({BOARD_ROWS})().key, document.getElementById('readingBoard').textContent]")])
-    check("reading board: Rectangular's connector pins (32 x 12 lines): 32 row pins alone the lines' 32 x 16 (one pin per line), 32 and 32 the "
-          "32 x 32 board, 32 and 16 the 32 x 16, 32 and 20 none (tails for another reader), empty again the 32 x 16",
-          [entry[2] for entry in pinned] == [
-              ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"], ["32x32", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0"],
-              ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"], ["none: tails for another reader", "none (tails for another reader)"],
-              ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"], ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0"]], pinned)
+    for edits in ((("columns", "32"),), (("columns", "16"),), (("columns", "12"), ("rowPins", "32"), ("columnPins", "32")), (("rowPins", ""), ("columnPins", ""))):
+        for field, value in edits:
+            page.fill(f"#{field}", value)
+            page.dispatch_event(f"#{field}", "input")
+            page.wait_for_timeout(150)
+        if edits:
+            walked.append(page.evaluate(BOARD_ROW))
+        page.click("#generate")
+        at_rest(page, 180)
+        walked.append(page.evaluate(BOARD_ROW))
+    umi = ["32x16", "32 × 16\u00a0· ZIP, 50 kB\u00a0· CC BY-NC 4.0", "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (12 lines) → 16-pin socket · read as 12 × 32"]
+    big = ["32x32", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0"]
+    later = " The 32 × 32 board is in development: design files only, firmware not in the FlexiTac docs yet."
+    # (Rectangular opens on Gen by Surface's build with its downloads disabled: the row greyed from the start.)
+    check("reading board: Rectangular (the form the default sensor's, 32 x 12): 32 columns keeps the built board, greyed with the downloads, until "
+          "Generate names the 32 x 32 board (its state said); 16 columns the 32 x 16 (read as 16 x 32); 32 + 32 connector pins on 32 x 12 lines "
+          "the 32 x 32 board; empty pins the 32 x 16 again",
+          kept == ["32", "12"] and walked == [
+              [*umi, True], [*umi, True],
+              [*big, "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (32 lines) → 32-pin socket." + later, False],
+              [*big, "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (32 lines) → 32-pin socket." + later, True],
+              ["32x16", umi[1], "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (16 lines) → 16-pin socket · read as 16 × 32", False],
+              ["32x16", umi[1], "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (16 lines) → 16-pin socket · read as 16 × 32", True],
+              [*big, "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (12 lines) → 32-pin socket." + later, False],
+              [*big, "Top FPC tail (32 lines) → 32-pin socket · Bottom FPC tail (12 lines) → 32-pin socket." + later, True],
+              [*umi, False]], (kept, walked))
     check("reading board: no console error", not errors_of(page), errors_of(page)[:5])
     page.context.close()
     # A Library sensor of 32 x 32 lines (I2RT YAM's 2 mm), built from its shipped fit.
@@ -3412,7 +3888,8 @@ def part_library(browser):
     check("library: ?part=<id>#rect loads the sensor on the first switch to Gen by Surface", idle == "idle" and s["fit_source"] == "shipped"
           and s["proposal"]["build_id"] == LIBRARY_ENTRIES["variants"]["widowx-250-1mm"]["build_id"], (idle, s["fit_source"]))
     # The user's own file, and Remove model: ?part goes, the options the sensor set come back, the note is its own (the
-    # 1 mm sensor's fill is the page's default 0.5 since the user's decision of 2026-11-06: its pitch and rotation).
+    # 1 mm sensor's fill is the page's default 0.5 since the user's decision of 2026-11-06, its rotation none the page's
+    # default since the one of 2026-12-15: its pitch).
     own = DOWNLOADS / "my-finger.stl"
     own.write_bytes(DEFAULT_PART_FILE.read_bytes())
     for leave in ("file", "remove"):
@@ -3424,13 +3901,13 @@ def part_library(browser):
             page.click("#cadRemove"); page.wait_for_timeout(300)
         note = page.evaluate(FILE_NOTE)
         check(f"library: {'the user’s own file' if leave == 'file' else 'Remove model'} drops ?part (?debug and the hash kept), puts back pitch, fill and "
-              "rotation (2.0, 0.5, auto) and the note", before == ["1", "0.5", "none"] and page.evaluate(OPTIONS) == ["2.0", "0.5", "auto"]
+              "rotation (2.0, 0.5, none) and the note", before == ["1", "0.5", "none"] and page.evaluate(OPTIONS) == ["2.0", "0.5", "none"]
               and note["search"] == "?debug" and page.evaluate("() => location.hash") == "#cad" and note["text"] == "or drag an STL file onto the 3D view below",
               (before, page.evaluate(OPTIONS), note))
     open_part(page, "?part=widowx-250-1mm")
     page.evaluate("() => { const fill = document.getElementById('cadFill'); fill.value = '0.6'; fill.dispatchEvent(new Event('input', {bubbles: true})); fill.dispatchEvent(new Event('change', {bubbles: true})); }")
     load(page, own)
-    check("library: a fill the user changed stays (pitch and rotation back)", page.evaluate(OPTIONS) == ["2.0", "0.6", "auto"], page.evaluate(OPTIONS))
+    check("library: a fill the user changed stays (the pitch back, the rotation the default none)", page.evaluate(OPTIONS) == ["2.0", "0.6", "none"], page.evaluate(OPTIONS))
     # A restored form (the review of 2026-11-05): Firefox puts a reloaded page's control values back while it parses,
     # before main.js runs, so the sensor's pitch, fill and rotation are there already; here they are set when parsing
     # ends (readyState interactive, before the deferred module scripts).  The user's own file still puts back the defaults.
@@ -3442,8 +3919,8 @@ def part_library(browser):
     before = restored.evaluate(OPTIONS)
     load(restored, own)
     check("library: with a restored form (the sensor's values in the controls before main.js runs) the user's own file still puts back "
-          "pitch, fill and rotation (2.0, 0.5, auto)", s["fit_source"] == "shipped" and before == ["1", "0.5", "none"]
-          and restored.evaluate(OPTIONS) == ["2.0", "0.5", "auto"], (s["fit_source"], before, restored.evaluate(OPTIONS)))
+          "pitch, fill and rotation (2.0, 0.5, none)", s["fit_source"] == "shipped" and before == ["1", "0.5", "none"]
+          and restored.evaluate(OPTIONS) == ["2.0", "0.5", "none"], (s["fit_source"], before, restored.evaluate(OPTIONS)))
     check("library: no console errors with a restored form", not errors_of(restored), errors_of(restored)[:5])
     restored.close()
     page.reload(); wait_until(page, DONE, 60)
@@ -3680,13 +4157,17 @@ def part_curved(browser):
           shrink["shown"] and shrink["enabled"] and shrink["beside"] and shrink["text"] == "Shrink to fit"
           and shrink["note"] == "Stretches 1.19 % on the part, over the 0.3 % limit." and shrink["lines"] == 1 and s["quick"]["kind"] == "problem"
           and s["quick"]["text"].endswith("Shrink to fit, or the 1 % limit."), (shrink, s["quick"]))
+    # The blue is Shrink to fit's, Generate sensor beside it the grey one, still pressable (UI review 2026-12-14, 4.3).
+    blues = page.evaluate("() => ['cadShrink', 'cadQuickGenerate'].map(id => getComputedStyle(document.getElementById(id)).backgroundColor)")
+    check("curved: over the limit the blue is Shrink to fit's, not Generate sensor's (enabled, grey)",
+          blues[0] == "rgb(0, 113, 227)" and blues[1] != "rgb(0, 113, 227)" and s["quick"]["generate"], (blues, s["quick"]["generate"]))
     page.click("#cadQuickGenerate")
     at_rest(page)
     s = state(page)
     shrink = page.evaluate(SHRINK)
-    check("curved: Generate sensor refused, saying how much fits round the click",
+    check("curved: Generate sensor refused, saying how much fits round the click, then off (the same inputs would be refused again)",
           s["proposals"] == 0 and s["error"] == "E_SURFACE_NOT_DEVELOPABLE" and shrink["note"] == "Stretches 1.19 % on the part, over the 0.3 % limit: 239 mm² of it fits."
-          and s["status"]["shown"] == "Not fitted: over the 0.3 % strain limit.", (shrink["note"], s["status"]))
+          and s["status"]["shown"] == "Not fitted: over the 0.3 % strain limit." and not s["quick"]["generate"], (shrink["note"], s["status"], s["quick"]["generate"]))
     page.click("#cadShrink")
     at_rest(page)
     s = state(page)
@@ -3763,6 +4244,10 @@ def main():
         parts += (part_tool_menu,)  # the tool menu's numbers and Optional (the user's request of 2026-11-17)
         parts += (part_reading_board,)  # step 3's reading board (2026-11-17)
         parts += (part_curved,)  # gently curved faces: the tier, a click by stretch, Shrink to fit (2026-11-17)
+        parts += (part_face_keys,)  # faces by the keyboard, [ ] and Enter (the review of 2026-12-14, D12)
+        parts += (part_hint,)  # the hint under the pointer (the review of 2026-12-14, 4.3)
+        parts += (part_address,)  # the design in the address (the review of 2026-12-14, 4.6 and D13)
+        parts += (part_view_gestures,)  # the 3D view by the keyboard and by a finger (the review of 2026-12-14, section 9)
         chosen = [part for part in parts if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]]
         for part in chosen:
             print(f"--- {part.__name__}", flush=True)

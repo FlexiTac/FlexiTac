@@ -77,8 +77,9 @@ After writing:
    cutout contours, stiffener regions and the coordinate range.
    `jlcpcb.json` (mils back to millimetres), `netlist.ipc` (to its 0.001 mm
    resolution) and each board manifest's member digests are checked too.
-   `ORDER_NOTES.txt` must state, in order, the build, the board, its archive
-   and stiffener layers (and a diagonal Row bus's Row board its folded pins),
+   `ORDER_NOTES.txt` must state, in order, the build, the board, its archive,
+   the socket of the FlexiTac reading board its tail goes into (2026-12-14)
+   and its stiffener layers (and a diagonal Row bus's Row board its folded pins),
    every order requirement with its reason, the upload
    checks and the cited sources, and the contact figures it states (contact
    width, contact start from the tip, the contact window beyond the outer
@@ -102,7 +103,7 @@ After writing:
 | `Gerber_BottomStiffenerLayer_pib_<t>.GBSL` | `Other,BottomStiffener`: one layer per side, material and thickness, EasyEDA-style name (default `pib_0.1`) |
 | `jlcpcb.json` | `fpcStiffeners`: per stiffener `id` (`direct_pi_01`...), `gerber`, `layer` (`bottom`), `material` (`pi`), `thickness` (`"0.1"`) and `path`, one closed contour in mils in the Gerber frame, nested as `[[[x0, y0, "L", x1, y1, ..., x0, y0]]]` (the first point repeated at the end) |
 | `netlist.ipc` | IPC-D-356A netlist (below) |
-| `ORDER_NOTES.txt` | how to order this board from JLCPCB (below): the board (with its trace widths and what JLC's width tolerance makes of them), its archive and stiffener layers, its coverlay windows (those longer than JLC's general 20 mm for one opening named), the order options and review notes with their reasons, the upload checks and the sources; UTF-8 text with LF line ends, like the ordering note EasyEDA puts in its exports |
+| `ORDER_NOTES.txt` | how to order this board from JLCPCB (below): the board (with its trace widths and what JLC's width tolerance makes of them), its archive, the socket of the FlexiTac reading board its tail goes into with what the firmware then reads (the tail with fewer contacts the smaller socket: the 16-pin one of the 32 x 16 board; 2026-12-14), its stiffener layers, its coverlay windows (those longer than JLC's general 20 mm for one opening named), the order options and review notes with their reasons, the upload checks and the sources; UTF-8 text with LF line ends, like the ordering note EasyEDA puts in its exports |
 | `manifest.json` | `tactile-fpc-board-manifest/v1`: identity fields, `board_id`, `physical_side`, `role`, status flags, member digests, stiffener groups, netlist summary, geometry counts, `order_notes` and `order_requirements` |
 
 Every Gerber starts with one descriptive comment (for example `G04 Direct
@@ -215,8 +216,8 @@ build's archives do not change (the table below).
 `tests/test_mask_export.py` pins the archives of four masked builds (a
 polygon window, per-electrode windows, tails on the right with the columns
 on top, opposite tails), the same on Python 3.9 and 3.12; the right
-triangle of 55 of 10 x 10 taxels gives a 29871-byte top ZIP, a
-30812-byte bottom ZIP and a 175825-byte bundle.
+triangle of 55 of 10 x 10 taxels gives a 30001-byte top ZIP, a
+30942-byte bottom ZIP and a 176345-byte bundle.
 
 ## Diagonal Row bus
 
@@ -281,9 +282,9 @@ Python 3.9 to 3.13 and hash seeds.  The default build gives:
 
 | Archive | Bytes | SHA-256 |
 | --- | --- | --- |
-| `tactile-fpc-12x32-ba2e9b58bd8e-top-rows-direct-gerber.zip` | 31473 | `1cbce64d030b6186ad226202f15b8067e6501849c86cb1aed3a64d5d0f8dc529` |
-| `tactile-fpc-12x32-ba2e9b58bd8e-bottom-columns-direct-gerber.zip` | 43579 | `4a37eb34c0c30e40fbfb9ab5ba27fd8aa879997b0a5a60cdd52b922b30425366` |
-| `tactile-fpc-12x32-ba2e9b58bd8e-project-review.zip` | 240524 | `aec1b4c44f3fcf52bef6434b3569c4a6362c567812d6afe4e47369f2940a573a` |
+| `tactile-fpc-12x32-ba2e9b58bd8e-top-rows-direct-gerber.zip` | 31603 | `6a7eafc59e32b86c2062d36d3e76d55064e73494d77dc6c5062c8149325cb1f4` |
+| `tactile-fpc-12x32-ba2e9b58bd8e-bottom-columns-direct-gerber.zip` | 43709 | `ad39d2cfad0131691269fccc2863ccf4dbca0288b3b1b47370ce6b95270ca8cd` |
+| `tactile-fpc-12x32-ba2e9b58bd8e-project-review.zip` | 241044 | `a0cb5b8344b2385dbdea805c8f973d9a8e01c020a22eab13229b191d7c07a437` |
 
 (`tests/test_golden_default.py` pins these values; the bundle shown is the
 one of `default_design()` and of the browser's export of the default build,

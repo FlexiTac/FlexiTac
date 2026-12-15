@@ -99,12 +99,21 @@ def summary():
     return RESULTS["fail"] == 0
 
 
+def leave_freely(target):
+    """The generator's own question on leaving (the user's file with its sensor built and its Gerbers not saved, the
+    review of 2026-12-14, 4.6) answered Leave on a page or a context's pages, so a check's reload or next address goes
+    on; any other dialog dismissed, as Playwright does with no listener."""
+    target.on("dialog", lambda dialog: dialog.accept() if dialog.type == "beforeunload" else dialog.dismiss())
+    return target
+
+
 @contextlib.contextmanager
 def browser_page(width=1600, height=1000, scale=1):
     with sync_playwright() as p:
         browser = p.chromium.launch()
         context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale, accept_downloads=True)
         unfold(context)
+        leave_freely(context)
         page = context.new_page()
         page.logs = []
         page.on("console", lambda m: page.logs.append((m.type, m.text)))

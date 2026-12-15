@@ -48,10 +48,15 @@
   window.FlexiTacBoards = Object.freeze({
     // The FlexiTac Hardware Fabrication Guide at its ordering steps (the generator's Ordering notes link it since
     // 2026-11-06).
-    GUIDE: "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db",
+    GUIDE: "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv",
+    // The FlexiTac docs' "Order, build and read it" (Customize a sensor), beside the guide (UI review 2026-12-14, D4).
+    ORDER_DOCS: "https://flexitac.github.io/doc/get-started/customize/#order",
     BOARDS,
     readingBoard,
     tailsBoard,
+    // The 32 x 32 board's state as the FlexiTac docs give it ("Development: design files only, firmware not in these
+    // docs yet"), for a line under the board's row; none for the 32 x 16 board (UI review 2026-12-14, D6).
+    stateNote: board => (board && board.id === "32x32" ? "In development: design files only, firmware not in the FlexiTac docs yet." : ""),
     href: board => READER + board.file,
     NOTICE: `${READER}NOTICE.md`,
     // The original pad's FPC Gerber ZIPs, unchanged (the showcase's window; tools/flexitac_downloads.py FPC_FILES).

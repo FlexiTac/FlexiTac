@@ -59,8 +59,8 @@ except ImportError:  # run as a package
     from tests.test_web_theme import parse_css
 
 FORMAT = "flexitac-samples/v1"
-# The folder's budget: the two whole grippers (about 296 KB), the thumbnails (about 9 KB), the licence texts, the
-# notice and the index (the set of 2026-11-06: 330 KB); each thumbnail at most THUMB_BYTES.
+# The folder's budget: the two whole grippers (about 296 KB), the thumbnails (about 26 KB, each with its opacity), the
+# licence texts, the notice and the index (the set of 2026-12-14: 345 KB); each thumbnail at most THUMB_BYTES.
 BUDGET_BYTES = 360_000
 THUMB_BYTES = 8_000
 THUMB_SIZE = (240, 110)
@@ -302,6 +302,8 @@ class SamplesDataTests(unittest.TestCase):
                 data = (SAMPLES / thumb["src"]).read_bytes()
                 self.assertEqual(webp_size(data), (thumb["width"], thumb["height"]))
                 self.assertEqual((thumb["width"], thumb["height"]), THUMB_SIZE)
+                # The part alone: the file carries its opacity (VP8X's alpha flag), the tile gives the ground.
+                self.assertEqual((data[12:16], data[20] & 0x10), (b"VP8X", 0x10), "no ground of its own")
                 self.assertLessEqual(len(data), THUMB_BYTES)
                 view = thumb["view"]
                 self.assertEqual((len(view["dir"]), len(view["up"])), (3, 3))
@@ -441,7 +443,7 @@ class PaletteMarkupTests(unittest.TestCase):
         ids = [attributes.get("id") for _, attributes, _ in self.page.elements if attributes.get("id")]
         self.assertEqual(len(ids), len(set(ids)), "unique ids")
         palette = next((ancestors for _, attributes, ancestors in self.page.elements if attributes.get("id") == "samplePalette"), None)
-        self.assertEqual(palette, ["flowGuide"], "the palette is the guide's child")
+        self.assertEqual(palette, ["main", "flowGuide"], "the palette is the guide's child (in <main id=\"main\">, the skip link's target since 2026-12-14)")
         self.assertLess(ids.index("cadGuide"), ids.index("samplePalette"), "after the three steps")
         order = [ids.index(name) for name in ("samplePalette", "samplePaletteTitle", "samplePaletteHint")]
         self.assertEqual(order, sorted(order))
@@ -501,21 +503,25 @@ class PaletteMarkupTests(unittest.TestCase):
         self.assertEqual(declared(styles, 'body[data-mode="cad"] .flow-guide', side)["grid-template-columns"], "max-content minmax(0,1fr)")
         self.assertEqual((declared(styles, ".sample-palette", side)["grid-column"], declared(styles, ".sample-palette", side)["grid-row"]), ("2", "2"))
         self.assertEqual(declared(styles, ".sample-grid", side)["padding"], "3px")
-        # Under 760 px one row that scrolls sideways under the steps, its rings inside its padding.
+        # Under 760 px two columns under the steps as on the desktop (the review of 2026-12-14: the sideways row had cut
+        # its third tile in half), its rings inside its padding: the desktop's columns kept, nothing that scrolls.
         phone = declared(styles, ".sample-grid", ("@media (max-width:759px)",))
-        self.assertEqual((phone["grid-auto-flow"], phone["overflow-x"], phone["padding"]), ("column", "auto", "3px"), "one row that scrolls sideways")
-        self.assertGreaterEqual(px(phone["grid-auto-columns"]), 24)
+        self.assertEqual(phone, {"grid-column": "1 / -1", "gap": "4px", "margin": "4px -3px 0", "padding": "3px"}, "two columns, no sideways row")
         # The hint: click, or tap on a touch screen.
         self.assertEqual(declared(styles, ".sample-hint-tap")["display"], "none")
         coarse = ("@media (pointer:coarse)",)
         self.assertEqual((declared(styles, ".sample-hint-click", coarse)["display"], declared(styles, ".sample-hint-tap", coarse)["display"]), ("none", "inline"))
-        # The theme: the tokens for the tile's colours, the action blue for the one shown, the focus ring, the lightbox
-        # grey behind the thumbnail in either scheme (no dark rule of its own), nothing that moves.
+        # The theme: the tokens for the tile's colours, the action blue for the one shown, the focus ring, the 3D
+        # view's ground behind the thumbnail (the grey, and the dark stage's in the dark look), nothing that moves.
         tile = declared(theme, ".sample")
         self.assertEqual((tile["background-color"], tile["color"]), ("var(--surface)", "var(--text)"))
         self.assertEqual(declared(theme, ".sample.is-current")["border-color"], "var(--accent)")
         self.assertEqual(declared(theme, ".sample:focus-visible")["outline"], "2px solid var(--focus)")
         self.assertEqual(declared(theme, ".sample img")["background"], "#f5f5f7")
+        self.assertEqual(declared(theme, ".cad-view")["background"], "#f5f5f7", "the view's own")
+        dark = ':where(:root[data-theme="dark"]) '
+        self.assertEqual(declared(theme, dark + ".sample img"), {"background": declared(theme, dark + ".cad-view")["background"]}, "the stage's")
+        self.assertEqual(declared(theme, dark + ".sample img")["background"], "#2b2b2f")
         for rule in theme:
             for selector in rule.selectors:
                 if "sample" in selector:
@@ -524,7 +530,7 @@ class PaletteMarkupTests(unittest.TestCase):
                         self.assertFalse({name for name, _, _ in rule.declarations} & {"transition", "transform", "animation", "opacity"})
 
     def test_the_phone_row_s_tiles_are_one_height(self) -> None:
-        # The verification of 2026-11-06: under 760 px (the one sideways row) a tile with a two-line name was 32 px and
+        # The verification of 2026-11-06: under 760 px (then one sideways row, two columns since 2026-12-14) a tile with a two-line name was 32 px and
         # the others 30 px, the second line 3 px off the tile's bottom edge.  Each tile fills its row's item (a flex
         # item that stretches) and is 34 px at least: a two-line name (13 px lines), its 3 px of padding and its 1 px
         # edges are 34 px, so every tile of the row is 34 px and the name 4 px clear of either edge (sample_checks
@@ -580,7 +586,8 @@ class SampleScriptTests(unittest.TestCase):
         self.assertIn('const SAMPLE_ID = new URLSearchParams(location.search).get("sample") || "";', self.main)
         self.assertRegex(self.function("loadDefaultPart"), r"LIBRARY_ID \? await libraryPart\(LIBRARY_ID\) : SAMPLE_ID \? await samplePart\(SAMPLE_ID\)")
         self.assertIn('pairs.push(`sample=${encodeURIComponent(id)}`);', self.function("sampleAddress"))
-        self.assertIn('!["part", "sample"].includes(pair.split("=")[0])', self.function("dropPartParameter"), "the user's own file drops ?sample too")
+        # (And what the address saved for that part, since 2026-12-14: face, edge, set.)
+        self.assertIn('!["part", "sample", ...SAVED_KEYS].includes(pair.split("=")[0])', self.function("dropPartParameter"), "the user's own file drops ?sample too")
 
     def test_the_drop_takes_a_sample_before_a_file(self) -> None:
         # On the 3D view's whole window, the tools drawn over it too (the review of 2026-11-06), lit until the drag
@@ -595,7 +602,10 @@ class SampleScriptTests(unittest.TestCase):
         wire = self.function("wireSamples")
         for text in ('addEventListener("dragstart"', "setData(SAMPLE_TYPE, tile.dataset.sample)", 'addEventListener("click"', "loadSample(tile.dataset.sample)"):
             self.assertIn(text, wire)
-        self.assertIn("prefers-reduced-motion: reduce", wire, "its scroll into sight respects reduced motion")
+        # The page never scrolls by itself (UI review 2026-12-14, 4.6): after the press, only when none of the 3D view
+        # shows, and at once.
+        self.assertIn('if (viewOffScreen()) $("cadWorkspace").scrollIntoView({behavior: "auto", block: "start"});', wire)
+        self.assertNotIn("smooth", wire)
 
     def test_a_sample_loads_its_part_alone(self) -> None:
         # The user's request of 2026-11-06 ("测试用的sensor,不要托进去之后直接就生成好了 ... 只有最开始default的umi finger需要这样"):
@@ -612,7 +622,9 @@ class SampleScriptTests(unittest.TestCase):
         self.assertLess(load.index("cad.defaultFit = null;"), load.index("loadFile("))
         opened = self.function("loadDefaultPart")
         self.assertIn('  if (entry?.sample) cad.defaultBuild = "idle";\n', opened, "./?sample=<id> as the page opens: no build pending")
-        self.assertIn("      if (!entry?.sample) await buildDefaultSensor();\n", opened, "the default part's and a Library sensor's built at once, a sample's not")
+        # (Unless the address saved a design for the part, since 2026-12-14: that is put back and nothing is built.)
+        self.assertIn("      else if (!entry?.sample) await buildDefaultSensor();\n", opened, "the default part's and a Library sensor's built at once, a sample's not")
+        self.assertIn("      if (SAVED_KEYS.some(key => SAVED[key])) await restoreSaved(entry);\n", opened)
         self.assertIn("part.fit ? fetch(part.fit)", opened, "no fit fetched for a sample")
         lookup = self.function("sampleLookup")
         self.assertIn("const found = await libraryPart(sample.library, {fallback: false});", lookup)
@@ -631,7 +643,9 @@ class SampleScriptTests(unittest.TestCase):
         self.assertNotIn("candidates?.flat", inspect)
         self.assertIn('setStatus("ok", `${cad.fileName}: ${plural(reply.mesh.facets, "facet")}. Click the face the sensor goes on.`);', inspect)
         self.assertNotIn("autoSelect", self.function("loadFile"))
-        self.assertEqual(self.main.count("autoSelect("), 3, "its definition, pickSurface's and a click's (onViewClick)")
+        self.assertEqual(self.main.count("autoSelect("), 4, "its definition, pickSurface's, a click's (onViewClick) and Enter's on a face "
+                         "stepped to by the keys (onFaceKey, the review of 2026-12-14)")
+        self.assertIn("autoSelect(", self.function("onFaceKey"))
         self.assertIn("const face = cad.inspect?.candidates?.flat?.[0];", self.function("buildDefaultSensor"), "the default part's face")
 
     def test_a_model_loaded_hides_the_build_below_until_its_own_generate(self) -> None:
@@ -662,7 +676,21 @@ class SampleScriptTests(unittest.TestCase):
         self.assertIn("cad.viewer.lookAt(centre, sample.camera, ", view)
         self.assertIn("return true;", view)
         self.assertIn("  if (sampleView()) return;\n", self.function("lookAtSelection"))
-        self.assertIn('if (cad.selection) lookAtSelection(); else cad.viewer.view("iso", viewClear());', self.function("frameSample"))
+        self.assertIn('if (cad.selection) lookAtSelection();\n  else faceSample().then(faced => { if (!faced && !cad.selection) cad.viewer?.view("iso", viewClear()); });',
+                      self.function("frameSample"))
+
+    def test_a_sample_opens_facing_its_sensing_face(self) -> None:
+        # UI review 2026-12-14, 4.3 point 3: the camera only (nothing selected): the face its Library sensor's fit grows from
+        # (the fit's seed facets), a whole gripper from its sample's camera; as it loads (a press, ?sample) and framed again.
+        face = self.function("faceSample")
+        for text in ("fetch(sample.faceFrom)", 'op.mode === "add" && Number.isInteger(op.seed_facet)', "sample.camera ||",
+                     "cad.selection || cad.facetMismatch", "cad.viewer.lookAt(centre, direction, "):
+            self.assertIn(text, face)
+        self.assertNotIn("setOps(", face)
+        self.assertNotIn("runSelect(", face)
+        self.assertIn("partFacets: sample.mesh ? found.part.facets || 0 : 0, faceFrom: found.part.fit", self.function("sampleLookup"))
+        self.assertIn("libraryNote();\n    faceSample();", self.function("loadSample"))
+        self.assertIn("if (entry?.sample) faceSample();", self.main)
 
     def test_a_build_settles_its_own_state_and_a_sample_keeps_the_model_shown_until_its_mesh_is_in_hand(self) -> None:
         # The review of 2026-11-06: a build superseded by the user's own file had stayed "running" (Generate sensor
@@ -709,7 +737,7 @@ class SampleScriptTests(unittest.TestCase):
         self.assertIsNone(re.search(r"model\.radius \* 0\.0(06|04|2|25)\b", viewer))
         self.assertIn("setMarkScale,", viewer)
         self.assertIn("cad.viewer.setMarkScale(sampleFingerRadius());", self.function("showMesh"))
-        self.assertIn("partFacets: sample.mesh ? found.part.facets || 0 : 0", self.function("sampleLookup"))
+        self.assertIn("partFacets: sample.mesh ? found.part.facets || 0 : 0, faceFrom: found.part.fit", self.function("sampleLookup"))
         self.assertIn("facets: part.mesh.facets}", self.function("libraryPart"))
         self.assertIn("for (let i = 0; i < 9 * facets; i += 1) {", self.function("sampleFingerRadius"), "the finger's facets alone")
 

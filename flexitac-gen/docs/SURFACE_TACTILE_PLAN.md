@@ -39,8 +39,10 @@ every request; the stdlib package `surface/` does the geometry.
    blends, so a flat sensor is never asked to follow a fillet.
 2. **Flatten.**  It flattens the selection exactly when the surface is
    developable, and with a measured stretch otherwise.
-3. **Fit.**  It searches rows, columns, routing, role mapping and a turn of
-   up to 30° against the edge the tails leave through.  The footprints come
+3. **Fit.**  It searches rows, columns, routing, role mapping and, when
+   asked for (`rotation: auto`; the default keeps the lattice square to it
+   since 2026-12-15), a turn of up to 30° against the edge the tails leave
+   through.  The footprints come
    from the engine's own plans for the new `surface_matrix_v1` template
    (tight margins, a direct fan-out, up to 64 columns).
 4. **Verify.**  It generates the best candidates and checks their real

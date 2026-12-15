@@ -17,6 +17,13 @@ test that builds as it does calls ``start(cleanup=False)`` first); ``electrodes`
 ``fill`` are the two patches as context managers, for one test.  A request that names its electrodes (or a fit that
 names its fill) builds as it does without them.
 
+The fit's rotation of before the user's decision of 2026-12-15 ("默认平行于底边", after the ARX X5 sample's lattice came
+turned 30 degrees against its base edge): ``rotation`` (surface.fit.DEFAULT_OPTIONS) was ``auto`` until then, turned
+frames searched beside the unturned ones; it is ``none`` since (the lattice square to the base edge), the page's default
+as the engine's.  The fits these modules pin (test_field_fit's counts, fingerprints and turned proposals, the snapshot's
+recorded rectangles) were measured on requests that name no rotation, so ``start`` puts ``auto`` back as well
+(``rotation``); the tests of the default itself (test_surface_fit, test_library) fit with today's.
+
 The PI stiffener of before the user's later decision of 2026-11-06 ("订单厚度对不上... 建议把补强改成 0.1 mm... 要不要现在改？"
 -> "好的"): 0.225 mm until then, 0.1 mm since (the profile revision 2026-11-06b: the 2-layer 0.2 mm FPC + 0.1 mm, the
 0.3 mm gold fingers by JLC's rule).  Every board carries the profile's thickness twice, in ``fpc.stackup`` and in each
@@ -39,6 +46,8 @@ from surface import fit
 # The rectangular default's electrodes at its 2 mm pitch and Gen by Surface's default fill, until 2026-11-06.
 ELECTRODE_MM = 1.4
 FILL = 0.7
+# Gen by Surface's default rotation until the user's decision of 2026-12-15.
+ROTATION = "auto"
 # The PI stiffener's thickness until the user's later decision of 2026-11-06.
 STIFFENER_MM = 0.225
 
@@ -63,11 +72,18 @@ def fill() -> Any:
     return mock.patch.dict(fit.DEFAULT_OPTIONS, {"fill": FILL})
 
 
-def start(cleanup: bool = True) -> None:
-    """Both defaults of before for the calling module's tests (call it from setUpModule; ``cleanup`` False: for the rest
-    of the process, as a subprocess of such a test that builds as it does)."""
+def rotation() -> Any:
+    """surface.fit.DEFAULT_OPTIONS with the rotation of before (a fit that names no rotation searches the turned frames)."""
 
-    for patch in (electrodes(), fill()):
+    return mock.patch.dict(fit.DEFAULT_OPTIONS, {"rotation": ROTATION})
+
+
+def start(cleanup: bool = True) -> None:
+    """The defaults of before (the electrodes, the fill, the rotation) for the calling module's tests (call it from
+    setUpModule; ``cleanup`` False: for the rest of the process, as a subprocess of such a test that builds as it
+    does)."""
+
+    for patch in (electrodes(), fill(), rotation()):
         patch.start()
         if cleanup:
             unittest.addModuleCleanup(patch.stop)

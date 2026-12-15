@@ -114,6 +114,26 @@ class FitTests(unittest.TestCase):
         for proposal in result["proposals"]:
             self.assertEqual(generate_design(proposal["design"])["manifest"]["build_id"], proposal["build_id"])
 
+    def test_the_default_lattice_is_square_to_the_base_side(self) -> None:
+        # The user's decision of 2026-12-15 ("parallel to the base edge by default"): rotation none is the default, the
+        # engine's as the page's.  On the ARX X5 finger's wedge (the Library's mesh, its whole contact face, the exit at
+        # the Library's point: the page's click of that day, with the page's caps) a fit that names no rotation searches
+        # no turned frame and its first proposal is the Library's own 32 x 25 of 424 taxels; rotation auto, the default
+        # until then, turned the lattice 30 degrees against the base edge for 522.
+        self.assertEqual(fit.DEFAULT_OPTIONS["rotation"], "none")
+        data = (Path(__file__).resolve().parents[1] / "web" / "library" / "meshes" / "arx-x5.stl").read_bytes()
+        header = {"name": "arx-x5.stl", "base": {"point_xyz": [1, -13.1, 28.9]},
+                  "selection": {"ops": [{"op": "grow", "mode": "add", "preset": "surface", "seed_facet": 984}]}}
+        page = {"pitch_mm": 2.0, "max_rows": 32, "max_columns": 32}
+        default = fit.fit_route(dict(header, options=page), data)
+        self.assertEqual(default["request"]["options"]["rotation"], "none")
+        self.assertEqual({item["angle_deg"] for item in default["bases"]}, {0.0})
+        self.assertEqual({proposal["placement"]["base_angle_deg"] for proposal in default["proposals"]}, {0.0})
+        first = default["proposals"][0]["metrics"]
+        self.assertEqual((first["rows"], first["columns"], first["taxels"]), (32, 25, 424))
+        turned = fit.fit_route(dict(header, options=dict(page, rotation="auto")), data)["proposals"][0]
+        self.assertEqual((turned["placement"]["base_angle_deg"], turned["metrics"]["taxels"]), (-30.0, 522))
+
     def test_the_placement_document_carries_everything_the_map_needs(self) -> None:
         _, mesh, selection, result = _Replica.get()
         placement = result["proposals"][0]["placement"]

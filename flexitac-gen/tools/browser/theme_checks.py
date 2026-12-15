@@ -7,13 +7,13 @@ the page checked opens (so the generator opens dark from the stored choice), the
 - part_toggle (2026-11-06): a dark system with no stored choice opens both pages light (data-theme light, the page's
   grey, color-scheme light, the toggle off: its moon, aria-pressed false, "Turn dark mode on"); the toggle a button
   named Dark mode, 44 x 44 and round, right before GitHub (10 px) on its line, the community links next to it, at 1440 px;
-  clicked on the Library it turns the page dark (pressed, its sun, "Turn dark mode off", the page black, the bar
+  clicked on the Library it turns the page dark (pressed, its sun, "Turn dark mode off", the page #121214, the bar
   #161617, color-scheme dark), the choice stored; the generator then opens dark and stays dark after a reload; off on
   the generator, the Library opens light, after a reload too; Tab reaches it with its focus ring and Enter and Space
   flip it; a second tab follows a flip in the first (the storage event), and the first's clear() of the storage (light
   again, the event's key null); no flash: with dark stored, on both pages
   data-theme is set before <body> is parsed and before the first paint, and with the pages' other scripts blocked the
-  first screen is already dark (the bar and the page black), light for a dark system with nothing stored; with
+  first screen is already dark (the bar #161617, the page #121214), light for a dark system with nothing stored; with
   storage blocked the pages open light, the toggle still flips the page and a reload is light again; at 390, 375 and
   320 px the toggle on the title's line before GitHub (6 px), 40 x 40, 36 x 36 and 32 x 32 as the community's circles
   (the line's room, the review of 2026-11-06), the header as tall as before the toggle (239, 239 and 238.5 px) and a
@@ -43,8 +43,9 @@ the page checked opens (so the generator opens dark from the stored choice), the
   - no colour fades: every button's, summary's and header link's transition 0s (a hover, a press and a state change
     at once);
   - the 3D view's keyboard focus ring drawn above its canvas (its ::after);
-  - #rect stale: the previews and the stacked view faded as lightboxes (light: styles.css's half opacity, greyed;
-    dark: opaque and paled by the filter, not a grey slab over the dark card);
+  - #rect stale: the previews faded as lightboxes (light: styles.css's half opacity, greyed; dark: opaque and paled by
+    the filter, not a grey slab over the dark card) and the stacked view by styles.css's fade in both (a dark stage in
+    dark since the UI review of 2026-12-14, 8.1);
   - hit targets: the segmented controls (the mode switch, the preview tabs, the stacked view's modes, the looks), the
     zoom buttons, the design checks' row and its Show all checks (shown on a failure), the camera buttons, the sensor on
     the part's Reset view, the header's toggle at least 24 x 24 px;
@@ -56,7 +57,7 @@ the page checked opens (so the generator opens dark from the stored choice), the
   or the work's end, <main>'s bottom, at the window's bottom: the footer of 2026-11-15 below it);
   a button held down is neither scaled nor moved; no animation.
 - part_reduced_transparency (prefers-reduced-transparency: reduce, by CDP), light and dark (the toggle's): the 3D view's
-  three pills without backdrop filter, their material opaque (alpha .95 or more) and light.
+  three pills without backdrop filter, their material opaque (alpha .95 or more): light, and in dark the dark stage's.
 - part_contrast_and_forced: prefers-contrast more (the cards edged in the control border, the secondary text darker,
   links underlined) and forced colours (the chosen mode, tab, stacked view mode and look outlined): smoke, no console
   error.
@@ -110,7 +111,7 @@ DRAWINGS = "svg, canvas, img, .oblique-board, .assembly-scene, .coin-ref, .coin-
 FIT_NEXT = '#guideSubsteps .flow-substep[data-substep="fit"].is-next'
 BLUE_ALLOWED = ["#generate", "#cadGenerate", "#cadQuickGenerate", ".download-actions button.download-main",
                 f"body:has({FIT_NEXT}) #cadFit", ".flow-step.is-next .flow-no", ".flow-substep.is-next .flow-sub-no",
-                '#cadEditBorder[aria-pressed="true"]', ".cad-tools input:checked + span .cad-tool-no"]
+                '#cadEditBorder[aria-pressed="true"]', ".cad-tools input:checked + span .cad-tool-no", ".cad-quick.is-shrink #cadShrink"]
 # The page's buttons, summaries and header links whose transition is not 0s (no colour fades in the theme).
 FADING = """() => [...document.querySelectorAll('button, summary, a.masthead-link')]
     .map(n => [n.id || n.className || n.tagName, getComputedStyle(n).transitionDuration]).filter(([, d]) => d.split(', ').some(x => x !== '0s'))"""
@@ -208,7 +209,8 @@ SCHEME = """() => { const cs = (sel, pseudo) => { const node = document.querySel
     status3d: pick('#cadStatus', ['color']), canvas: pick('.canvas-wrap', ['backgroundColor', 'colorScheme']),
     stacked: pick('.stacked-canvas', ['backgroundImage', 'colorScheme']), map: pick('.cad-flat', ['backgroundColor', 'colorScheme']),
     onPart: pick('#sensorOnPart', ['backgroundImage', 'colorScheme']),
-    chips: pick('.is-registration .figure-tools .mode-switch', ['backgroundColor', 'colorScheme']), reset: pick('#stackedReset', ['backgroundColor', 'colorScheme'])}; }"""
+    chips: pick('.is-registration .figure-tools .mode-switch', ['backgroundColor', 'colorScheme']), reset: pick('#stackedReset', ['backgroundColor', 'colorScheme']),
+    paperChips: pick('.canvas-wrap .figure-tools .preview-tabs', ['backgroundColor', 'colorScheme'])}; }"""
 
 
 def rgba(value):
@@ -361,19 +363,25 @@ def check_scheme(page, scheme, label, mode):
           data["theme"] == "dark" and all(value < 0.03 for value in dark.values()) and all(value > 0.6 for value in text.values()) and secondary > 0.25
           and data["html"]["colorScheme"] == "dark",
           {"backgrounds": {k: round(v, 4) for k, v in dark.items()}, "text": {k: round(v, 3) for k, v in text.items()}, "secondary": round(secondary, 3)})
+    # Since the UI review of 2026-12-14 (8.1, the second step): the 2D drawings stay light paper (a board's preview with
+    # the controls on it, the map: white, color-scheme light); the 3D views are dark stages (the stacked card's two
+    # figures with their controls outside the panes, the 3D view with its pills and status): the dark stage's ground
+    # (#2b2b2f, the figures' gradient from #45454b), the dark material (30, 30, 32), light text, color-scheme dark.
+    paper = lambda item: rgba(item["backgroundColor"])[:3] == (255.0, 255.0, 255.0) and item["colorScheme"] == "light"
+    staged = lambda item: rgba(item["backgroundColor"])[:3] == (30.0, 30.0, 32.0) and item["colorScheme"] == "dark"
     boxes = {"canvas": data["canvas"]["backgroundColor"] == "rgb(255, 255, 255)" and data["canvas"]["colorScheme"] == "light",
-             "stacked": "rgb(245, 245, 247)" in data["stacked"]["backgroundImage"] and data["stacked"]["colorScheme"] == "light",
-             # The figures' controls over them (2026-11-06): the light material, outside the stacked view's pane too.
-             "chips": rgba(data["chips"]["backgroundColor"])[:3] == (255.0, 255.0, 255.0) and data["chips"]["colorScheme"] == "light",
-             "reset": rgba(data["reset"]["backgroundColor"])[:3] == (255.0, 255.0, 255.0) and data["reset"]["colorScheme"] == "light"}
+             "paper_chips": paper(data["paperChips"]),
+             "stacked": "rgb(69, 69, 75)" in data["stacked"]["backgroundImage"] and data["stacked"]["colorScheme"] == "dark",
+             "chips": staged(data["chips"]), "reset": staged(data["reset"])}
     if mode == "cad":
-        boxes.update(view=data["view"]["backgroundColor"] == "rgb(245, 245, 247)" and data["view"]["colorScheme"] == "light",
-                     tools=rgba(data["tools"]["backgroundColor"])[:3] == (255.0, 255.0, 255.0) and data["tools"]["colorScheme"] == "light",
-                     status=luminance(data["status3d"]["color"]) < 0.05,
+        boxes.update(view=data["view"]["backgroundColor"] == "rgb(43, 43, 47)" and data["view"]["colorScheme"] == "dark",
+                     tools=staged(data["tools"]),
+                     status=luminance(data["status3d"]["color"]) > 0.6,
                      map=data["map"]["backgroundColor"] == "rgb(255, 255, 255)" and data["map"]["colorScheme"] == "light",
-                     on_part="rgb(245, 245, 247)" in data["onPart"]["backgroundImage"] and data["onPart"]["colorScheme"] == "light")
-    check(f"{label}: dark: the drawings' areas stay light lightboxes ({', '.join(boxes)}: their light colours, color-scheme light)",
-          all(boxes.values()), {"boxes": boxes, "data": {k: data[k] for k in ("view", "tools", "status3d", "canvas", "stacked", "map", "onPart", "chips", "reset")}})
+                     on_part="rgb(69, 69, 75)" in data["onPart"]["backgroundImage"] and data["onPart"]["colorScheme"] == "dark")
+    check(f"{label}: dark: the 2D drawings stay light paper and the 3D views are dark stages ({', '.join(boxes)}: the paper white, color-scheme light; "
+          "the stages' dark ground and material, color-scheme dark)",
+          all(boxes.values()), {"boxes": boxes, "data": {k: data[k] for k in ("view", "tools", "status3d", "canvas", "paperChips", "stacked", "map", "onPart", "chips", "reset")}})
 
 
 # The header's toggle (2026-11-06): its state and its box, and what the page shows.
@@ -389,8 +397,11 @@ TOGGLE = """() => { const b = document.getElementById('themeToggle'), r = b.getB
           masthead: Math.round(document.querySelector('.masthead').getBoundingClientRect().height * 10) / 10, stored}; }""" % THEME_KEY
 LIGHT_LOOK = {"theme": "light", "pressed": "false", "title": "Turn dark mode on", "moon": True, "sun": False, "body": "rgb(245, 245, 247)",
               "bar": "rgb(251, 251, 253)", "scheme": "light"}
-DARK_LOOK = {"theme": "dark", "pressed": "true", "title": "Turn dark mode off", "moon": False, "sun": True, "body": "rgb(0, 0, 0)",
+# The ground in dark: #121214, not black (the UI review of 2026-12-14, 8.1: the Library's since its first step, the
+# generator's since its second).
+DARK_LOOK = {"theme": "dark", "pressed": "true", "title": "Turn dark mode off", "moon": False, "sun": True, "body": "rgb(18, 18, 20)",
              "bar": "rgb(22, 22, 23)", "scheme": "dark"}
+DARK_LIBRARY = DARK_LOOK
 # Recorded from the document's creation (an init script): the order in which <html data-theme> is set and <body> is
 # inserted, the look at DOMContentLoaded, and when the attribute was set against the first paint.
 FIRST_PAINT = """(() => { const seen = window.__look = {order: [], ready: null, setAt: null};
@@ -461,9 +472,10 @@ def part_toggle(browser):
     page.reload()
     wait_until(page, RECT_DONE, 120)
     reloaded = page.evaluate(TOGGLE)
-    check("toggle: clicked on the Library it turns the page dark (pressed, its sun, 'Turn dark mode off', the page black, the bar #161617, "
-          "color-scheme dark) and stores dark; the generator then opens dark, and stays dark after a reload",
-          all(looks(state, DARK_LOOK) and state["stored"] == "dark" for state in (flipped, there, reloaded)), [flipped, there, reloaded])
+    check("toggle: clicked on the Library it turns the page dark (pressed, its sun, 'Turn dark mode off', the page #121214, the bar #161617, "
+          "color-scheme dark) and stores dark; the generator then opens dark (its page #121214 too), and stays dark after a reload",
+          looks(flipped, DARK_LIBRARY) and all(looks(state, DARK_LOOK) for state in (there, reloaded))
+          and all(state["stored"] == "dark" for state in (flipped, there, reloaded)), [flipped, there, reloaded])
     # Off on the generator: the Library opens light, and after a reload.
     page.click("#themeToggle")
     page.wait_for_timeout(150)
@@ -542,8 +554,9 @@ def part_toggle(browser):
         first[name] = page.evaluate("""() => [document.documentElement.dataset.theme, getComputedStyle(document.querySelector('.masthead')).backgroundColor,
             getComputedStyle(document.body).backgroundColor]""") + [pixel(path, 6, 6)]
     check("no flash: with the pages' own scripts blocked the first screen is already dark on both pages (data-theme dark, the bar "
-          "#161617, the page black; the shot's corner the bar's)", all(state[:3] == ["dark", "rgb(22, 22, 23)", "rgb(0, 0, 0)"]
-                                                                         and state[3] == (22, 22, 23) for state in first.values()), first)
+          "#161617, both pages' ground #121214; the shot's corner the bar's)",
+          all(state[:3] == ["dark", "rgb(22, 22, 23)", "rgb(18, 18, 20)"]
+              and state[3] == (22, 22, 23) for name, state in first.items()), first)
     context.close()
     context = toggle_context(browser, system="dark")
     page = context.new_page()
@@ -572,7 +585,8 @@ def part_toggle(browser):
         page.wait_for_timeout(400)
         blocked[name] = [state, flipped, page.evaluate(TOGGLE)]
     check("toggle: with storage blocked both pages open light, the toggle still turns the page dark, a reload is light again; no console error",
-          all(looks(a, LIGHT_LOOK) and looks(b, DARK_LOOK) and looks(c, LIGHT_LOOK) and a["stored"] == "blocked" for a, b, c in blocked.values())
+          all(looks(a, LIGHT_LOOK) and looks(b, DARK_LIBRARY if name == "index.html" else DARK_LOOK) and looks(c, LIGHT_LOOK) and a["stored"] == "blocked"
+              for name, (a, b, c) in blocked.items())
           and not context.errors, [blocked, context.errors[:3]])
     context.close()
     # Phones: on the title's line before GitHub (6 px), a circle as the community's, as large as the line has room for
@@ -687,11 +701,13 @@ def part_schemes(browser):
         # dark, opaque and paled by the filter (half opacity over the dark card left a grey slab).
         fade = page.evaluate("""() => [document.getElementById('workbench').classList.contains('is-stale'),
             ...['#rowCard .canvas-wrap', '#stackedPreview'].map(s => { const c = getComputedStyle(document.querySelector(s)); return [c.opacity, c.filter]; })]""")
-        paled = all(opacity == "1" and "grayscale(0.7)" in filt and "contrast(" in filt and "brightness(1.5)" in filt for opacity, filt in fade[1:])
-        halved = all(opacity == "0.5" and filt == "grayscale(0.7)" for opacity, filt in fade[1:])
-        check(f"{label}, stale: the previews and the stacked view faded as lightboxes ("
-              + ("opaque, paled by the filter" if scheme == "dark" else "styles.css's half opacity, greyed") + ")",
-              fade[0] and (paled if scheme == "dark" else halved), fade)
+        # (The stacked view is a dark stage in dark since 2026-12-14: styles.css's fade there too, over the dark card.)
+        paled = lambda item: item[0] == "1" and "grayscale(0.7)" in item[1] and "contrast(" in item[1] and "brightness(1.5)" in item[1]
+        halved = lambda item: item[0] == "0.5" and item[1] == "grayscale(0.7)"
+        check(f"{label}, stale: the previews faded as lightboxes ("
+              + ("opaque, paled by the filter" if scheme == "dark" else "styles.css's half opacity, greyed") + ") and the stacked view by styles.css's fade "
+              "(half opacity, greyed: a dark stage in dark)",
+              fade[0] and (paled(fade[1]) if scheme == "dark" else halved(fade[1])) and halved(fade[2]), fade)
         # A failing design check (the server's reply with the Row FPC's first rule failed): the design checks open on it.
         page.route("**/api/generate", flip_a_check)
         page.click("#regenerate" if page.is_visible("#regenerate") else "#generate")
@@ -771,9 +787,11 @@ def part_reduced_transparency(browser):
         media = page.evaluate("s => [matchMedia('(prefers-reduced-transparency: reduce)').matches, document.documentElement.dataset.theme === s]", scheme)
         pills = page.evaluate("""() => ['.cad-view-tools', '.cad-views', '.cad-status'].map(s => { const c = getComputedStyle(document.querySelector(s));
             return [s, c.backdropFilter, c.webkitBackdropFilter, c.backgroundColor]; })""")
-        solid = all(backdrop == "none" and webkit in (None, "none") and rgba(colour)[3] >= 0.95 and rgba(colour)[:3] == (255.0, 255.0, 255.0)
+        material = (255.0, 255.0, 255.0) if scheme == "light" else (30.0, 30.0, 32.0)  # the 3D view a dark stage in dark (2026-12-14)
+        solid = all(backdrop == "none" and webkit in (None, "none") and rgba(colour)[3] >= 0.95 and rgba(colour)[:3] == material
                     for _, backdrop, webkit, colour in pills)
-        check(f"{scheme}, reduced transparency: the 3D view's pills without backdrop filter, their material opaque (alpha .95 or more) and light",
+        check(f"{scheme}, reduced transparency: the 3D view's pills without backdrop filter, their material opaque (alpha .95 or more), "
+              + ("light" if scheme == "light" else "the dark stage's"),
               media == [True, True] and solid, [media, pills])
         check(f"{scheme}, reduced transparency: no console error", not page.errors, page.errors[:5])
         page.context.close()
@@ -806,10 +824,11 @@ def part_contrast_and_forced(browser):
 
 
 # The Library (the first page since 2026-11-16, library.html before; the user's requests of 2026-11-05): the action blue
-# fills only Open in Gen by Surface, and since the user's decisions of 2026-11-15 and 2026-11-16 the showcase's Design
+# fills only a sensor's two Gerber ZIPs (Open in Gen by Surface until the review of 2026-12-14, 7.4), and since the user's decisions of 2026-11-15 and 2026-11-16 the showcase's Design
 # your own, which leads to Gen by Surface too.
-LIBRARY_BLUE = [".lib-open", ".lib-showcase .lib-design"]
-LIBRARY_LINKS = """() => [...document.querySelectorAll('a')].filter(a => a.checkVisibility() && !a.matches('.masthead-link, .lib-card, .lib-open, .lib-pill'))
+LIBRARY_BLUE = [".lib-primary .lib-pill", ".lib-showcase .lib-design"]
+# (The last shelf's two ways, .lib-own, are boxes as the cards are: the UI review of 2026-12-14, 7.3.)
+LIBRARY_LINKS = """() => [...document.querySelectorAll('a')].filter(a => a.checkVisibility() && !a.matches('.masthead-link, .lib-card, .lib-own, .lib-open, .lib-pill'))
     .map(a => [a.textContent.trim().slice(0, 30), getComputedStyle(a).textDecorationLine, getComputedStyle(a.querySelector('span') || a).textDecorationLine])"""
 
 
@@ -836,9 +855,9 @@ def part_library(browser):
             for key in ("blue", "green", "old"):
                 found.setdefault(key, []).extend(scan[key])
             found.setdefault("fading", []).extend(page.evaluate(FADING.replace("a.masthead-link", "a")))
-        opened = page.evaluate("() => getComputedStyle(document.querySelector('.lib-open')).backgroundColor")
+        opened = page.evaluate("() => getComputedStyle(document.querySelector('.lib-primary .lib-pill:not(:disabled)')).backgroundColor")
         design = page.evaluate("() => getComputedStyle(document.querySelector('.lib-design')).backgroundColor")
-        check(f"library {scheme}: the action blue fills only Open in Gen by Surface ({opened}) and the showcase's Design your own ({design}), nothing "
+        check(f"library {scheme}: the action blue fills only a sensor's two Gerber ZIPs ({opened}) and the showcase's Design your own ({design}), nothing "
               "green, none of styles.css's old palette, no colour fades", not any(found.values()) and opened == design == "rgb(0, 113, 227)",
               {key: value[:4] for key, value in found.items()})
         page.screenshot(path=f"{SHOTS}/theme_library_{scheme}.png")

@@ -189,6 +189,18 @@ class SiteBuildTests(unittest.TestCase):
         with mock.patch.object(build_static_site.urllib.request, "urlopen", return_value=Reply(b'{"message": "Not Found"}')):
             self.assertIsNone(build_static_site.github_counts())
 
+    def test_both_modes_say_the_engine_is_loading(self) -> None:
+        # The review of 2026-12-14, 3.10: while the engine loads (web/backend.js, browser mode) Gen by Surface's veil says
+        # what Rectangular's status says, not the model's name; once it is ready the veil names the model again.
+        sentence = "Loading the generator into this browser (about 7 MB the first time; nothing is uploaded)…"
+        rect = (WEB / "app.js").read_text(encoding="utf-8")
+        cad = (WEB / "cad" / "main.js").read_text(encoding="utf-8")
+        self.assertIn(f'window.apiBackend?.mode === "browser") setStatus("neutral", "{sentence}")', rect)
+        self.assertIn(f'const ENGINE_LOADING = "{sentence}";', cad)
+        self.assertIn('let engineLoading = window.apiBackend?.mode === "browser";', cad)
+        self.assertIn("window.apiBackend?.ready?.then(() => { engineLoading = false;", cad)
+        self.assertIn('$("cadLoadingText").textContent = cad.loading ? loadingText() : "";', cad)
+
     def test_every_url_of_the_page_is_relative(self) -> None:
         # The site is served under a path (https://<org>.github.io/<repo>/): the generator's page, and since 2026-11-16
         # the Library's (the first page) and the forwarding page's, and the forwarding script's own targets.

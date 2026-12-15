@@ -6,7 +6,8 @@ usage: python3 tools/library_sim.py [--check] [--only ID,ID,...]
 For every sensor of web/library/entries.json this sends its fit's own request (``fits/<id>.json``)
 through ``surface.api.fit``, checks the design it gets back is the Library's (the same build id),
 maps it onto the part (``surface.api.map_placement``) and writes the map's simulation document
-under the sensor's id, its part named: ``rss-flexitac-sensor/v1``, which RoboSimStudio loads as
+under the sensor's id, its part named: ``rss-flexitac-sensor/v2`` (every taxel's centre and normal,
+row by column, on a flat face or a curved one), which RoboSimStudio loads as
 ``rss.flexitac(sensor="<file>")`` on the robot hand that carries the part.  The Library's page
 links each sensor's file ("Simulation config").  ``--check`` writes nothing and fails on a file
 that is missing or differs.
@@ -22,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from surface import api  # noqa: E402
+from surface import api, simulation  # noqa: E402
 
 LIBRARY = ROOT / "web" / "library"
 SIM = LIBRARY / "sim"
@@ -46,9 +47,8 @@ def document(ident: str, variant: dict, parts: dict) -> str:
     sim = mapped.get("simulation")
     if sim is None:
         raise RuntimeError(f"{ident}: the map has no simulation document (a grid of one row or one column)")
-    sim = dict(sim, id=ident, part=variant["part"],
-               source=f"FlexiTac-Gen Library {ident} ({part.get('title', variant['part'])}), build {variant['build_id']}")  # fmt: skip
-    return json.dumps(sim, indent=1) + "\n"
+    came_from = f"FlexiTac-Gen Library {ident} ({part.get('title', variant['part'])}), build {variant['build_id']}"
+    return simulation.dumps(dict(sim, id=ident, source=dict(sim["source"], part=variant["part"], **{"from": came_from})))
 
 
 def main() -> int:
@@ -78,7 +78,9 @@ def main() -> int:
             continue
         target.write_text(text, encoding="utf-8")
         sim = json.loads(text)
-        print(f"{ident}: {sim['rows']} x {sim['cols']}, {sim['taxels']} taxels at {sim['pitch_mm']:g} mm, flat to {sim['flat_within_mm']} mm")
+        held = simulation.taxels(sim)
+        print(f"{ident}: {len(sim['xyz_mm'])} x {len(sim['xyz_mm'][0])}, {len(held)} taxels at {sim['pitch_mm']:g} mm, "
+              f"flat to {simulation.lattice(held)[3]:.4g} mm, {len(text) / 1000:.0f} kB")
     return 1 if bad else 0
 
 

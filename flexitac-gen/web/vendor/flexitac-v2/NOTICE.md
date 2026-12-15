@@ -31,7 +31,7 @@ and keeps its Content Security Policy (`default-src 'self'`).
   `Gerber_Bottom_FPC_2026-03-02.zip` (SHA-256
   `a2e0da2e0e36dc194c09db6e6f207d0508f7f3e9634666cdfa4ab48846397f6a`),
   EasyEDA Pro v3.2.91 exports of 2026-03-02.  Its ordering section,
-  `https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db`,
+  `https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv`,
   is the address of the Library showcase's "FlexiTac fabrication guide"
   (the user's word of 2026-11-17) and of Gen by Surface's step 3.  Since the user's request of
   2026-11-17 the two ZIPs are served here too, unchanged (downloaded from

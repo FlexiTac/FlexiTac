@@ -357,29 +357,29 @@ class DiagonalExportTests(unittest.TestCase):
 # other member hold (before: 87171f82..., 3bf5ab37..., 4d751c59..., 868a9496..., 096fd685... for the top ZIPs).
 DIGESTS = {
     "both": (
-        "9f2966477e5cfa905e6d6cc41b719b4e712093f1ee1bf45d59bfd2d5be936510",
-        "0e5a6a3c0960ae0789a9d6f3c5395b7ca44d577f97b42ac4099c65c8925aaf89",
-        "3ada98ab5b824529baa52f5ff85d2ee9ddb7c684226ad6f524618ec2ffa59567",
+        "171c3d615aad22400539556a8127900746a48ee24c205e60970206637be1615f",
+        "bc87a819bda4e4fed5cbe9d1bfceb5f2d11622495ee16aeba42183e5a81d4dbd",
+        "4e321840c54fe710261f81e961ea43e5ff93f6554a4f4b4756d45ab8aebb4dd3",
     ),
     "both, descending, columns on top": (
-        "895956a89d760f83cc7e35f2dcd01b7ef1446b02208552bc919362ea88637b79",
-        "58c5ec695f07962061c1f8edb4b4560581d7da6b7ff3b0d1c228c4f610c3a207",
-        "9df420aa71d2b9bd8ccf9778062a37c012dcda082a3b403e1541203b3e238554",
+        "ba95747f9a5e8322a43a3279bb4985d2ebd68bbbcb4a9bc3aa513591ad06cb93",
+        "8f9615875907cea79d3fd8a3fa7aec128b8730d0e95a2e345f8c6a0fd916759b",
+        "34dfecf338a71353b8a2c35177f62d716f5a3e2b8279b61e844bfe4b5a1c88f4",
     ),
     "left, mirrored": (
-        "23335363374346e478a807e2fdf2c25bacc90d43faf1dfe8b616d3d2aeb4a27c",
-        "2fef306d5fa01778c2c1a6d652bb01d7dbc7c4828dd4214c2f833daf625e6ee0",
-        "e6dae680c58edc7da5955a4f4c2cc7f89047e3f9bc31a68a41db3e83bd554258",
+        "39f4097471fa42d9ff1c984fcdb27ca25dcef8811261d8a1ffcd6115e552f8a3",
+        "b87cdd681ae45fb30627ced029564c37a72d8bab982dc943732b0cd78dd2a32e",
+        "2914b76ca199b00af92e191dd35342bdb880f7e4c5e2cf206bf5249861a96a32",
     ),
     "right": (
-        "ea0f414b633473b52f84056e022eea0d848c1f6a177db44560468c540b83bb27",
-        "e9a6795ec2fe8beb5c83f9b794fdfcab0561670cc659638d8e61d421f96fafbb",
-        "a2b7c0254938d9705ec6ce450bb520c0725a4e0a31464a4880421bb72cad065f",
+        "f843ed5437055042bb2cb00a67e4e0d641422bdefca8606c500ff59f5c4d7292",
+        "947d1eac34375e5c7d8e64936e59efcea9d0a2c1a5439d960da0e141921b612e",
+        "fa2ad15ee1da5097b128beda7bcf4021db6a025de47bc6bb973c7d144d2c20d0",
     ),
     "diamond, both": (
-        "c26a8b13c0f440da1b73a8e168c19fc5790c962d11c60031708b979b09bb61fb",
-        "08c5d8094f6023c4e908f845ba88957a901997d7513a2548d951856a29c1502c",
-        "f73a0224301cd57b183bd03def202224336f33f385ab8269b63ab8783b4cefa7",
+        "13d7b816f386791e8e175819581edda4dd57b39116209c9e72fd9574bb705ed6",
+        "1c4d4a699de700247a20988132446c1cfbc2ff8af5b07365b05c023ffc47cfee",
+        "0fb1883161e40946c830fbbcabbbfe419d9e4b3d790fd093670b48a43be8f186",
     ),
 }
 
@@ -421,20 +421,20 @@ class DiagonalArchiveTests(unittest.TestCase):
 CHANNEL = {
     "surface 10 x 10": (
         {"template_id": SURFACE, "matrix": {"rows": 10, "columns": 10}},
-        ("tactile-fpc-10x10-78722e97b0b0", "797732e2e48990d5f034005a4f8452d8a6d96d80bc64a91d918ef996119965ba",
-         "84090ac9992e196dc61af17a896fab587a9ac25dc7f79a44e3b8840fae050160", "d81fc94f44ef7af01abc8e9e1649ae90eaeb248e26ab42b7c025d2d1affccb2a"),
+        ("tactile-fpc-10x10-78722e97b0b0", "7b4298f6ed633e0ac7289bf989a4dabdc1ea5a0247c2ed4b70b52e152ed77635",
+         "9ea5f0f8b13276896a7be36f4dcda668447a34b9dda4283d767ddd7c3f316d02", "e5e5cf437be404a3bcb8f4876415d095a88258df28103a6da57a400de98b3016"),
     ),
     "surface turned, columns on top": (
         {"template_id": SURFACE, "matrix": {"rows": 8, "columns": 9}, "tail": {"row_side": "right", "column_side": "right"},
          "role_mapping": {"top": "columns", "bottom": "rows"}, "channel_order": {"rows": "descending", "columns": "ascending"},
          "connector": {"row_pins": 12}},
-        ("tactile-fpc-8x9-c9a018e4eb97", "f77be72b69b9f05b16b50d6c5fd7ef2e50670c952933d0203a80b0145a5839ee",
-         "5bce92dc8334607bbc7ddce48d0ed4da0e13e42cf18a12c5c88f030dbaecce0f", "221c38541c91a7c568e7609f72912c2ffdc1a3259e02690060a53ff80bb1c5c9"),
+        ("tactile-fpc-8x9-c9a018e4eb97", "9bb301bf2fa5e86141de240e68af6164e65f49a067f9f7f84828cb042d12ef3f",
+         "f3b90483f05fc3e5e31005d71e2d10c359e5b5fff3bc6e094b54f0adcaca7f1b", "f038c8565971228ee80fa938b3be066d957dff367d6e7238b3efa06217e91b04"),
     ),
     "surface opposite tails": (
         {"template_id": SURFACE, "matrix": {"rows": 8, "columns": 9}, "tail": {"row_side": "bottom", "column_side": "top"}},
-        ("tactile-fpc-8x9-5122d339bbc5", "20df7d84b7ab209044c3d8f731d287157cee7f24314e72f41efa42a7f681e2af",
-         "5e93e4b49edf7fa10ccbc557ac3e2039077492ad6c55c8d9ccc7c238308f4ec7", "7e718678518b782c631e6c15fadde3aa82033cd66b6dde6b567056afc2b97e62"),
+        ("tactile-fpc-8x9-5122d339bbc5", "240fb1502af40769221e938cf83f68434f24c743b31189b6eb5d937ea233b287",
+         "511bffce4d259fcd1e142c1014ee2dd81e51c6f6b877c3c41f00b8384809b841", "1c9f46f45d3b1afcb177907de1469465559d283a010822039207d7dddceae498"),
     ),
     # The generic template builds the diagonal Row bus by default since P5-diagonal-bus.md section 18: its straight
     # channel names routing.row_sides "channel", a new build id (it was tactile-fpc-3x5-1adb4c7f8a53), so the archives
@@ -443,8 +443,8 @@ CHANNEL = {
         {"matrix": {"rows": 3, "columns": 5}, "tail": {"row_side": "left", "column_side": "left"},
          "channel_order": {"rows": "ascending", "columns": "descending"},
          "routing": {"trace_width_mm": 0.1016, "trace_space_mm": 0.1016, "row_sides": "channel"}},
-        ("tactile-fpc-3x5-9b68512626fb", "b1d6ab426d946cc8ee9f165d14a50e936af268ef26801e0ec143c555f994aba6",
-         "337bcc327dc5a23779852bcc31b83e161239be3def1d908364b61d53c5f55cab", "8d35a5d137d27f74f7a9e4a8ec1f903808beb6a5f9f265fd4778a2bd0dea084d"),
+        ("tactile-fpc-3x5-9b68512626fb", "9d6ac85178246e6ee9a8806fbef80cd684e7e72ffc6c4192a33495d59e30cb83",
+         "cd235ecc46d3020b672bbd405c22c74d24f312a8b70a4dfa77ca7fa456e873fa", "bfd44dad41520a6f1f465d036562d66f425a8a667ae8056afb7aa949094fa3d9"),
     ),
 }
 

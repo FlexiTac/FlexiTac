@@ -33,8 +33,8 @@ project, in headless Chromium on SwiftShader, as a visitor sees the page (no fol
   the 3D view (main.js sampleView) and, in both modes, in the stacked card's sensor on the part (drawn on the finger it
   lies on alone; the review of 2026-11-06); an unknown one the UMI finger with a warning, ?sample dropped.
 - part_keys: a click, Enter and Space on a tile load it as a drop does (its part alone); a tile's focus ring; each tile
-  Tabbed to whole in the palette's scroller with its ring (the review of 2026-11-06: at 390 x 844 and 360 x 740 the row
-  sideways, at 1024 x 640 with Advanced Customization open the two columns down).
+  Tabbed to whole in the palette's scroller with its ring (the review of 2026-11-06: at 390 x 844 and 360 x 740 the two
+  columns, unscrolled since the review of 2026-12-14, at 1024 x 640 with Advanced Customization open the two columns down).
 - part_race: a sample dropped while another one loads (and again while the visitor's Generate sensor on the one shown
   is under way): the newer wins, shown alone, that build landing without a placement mismatch and not drawn on the
   newer part; the same sample twice is loaded once, and pressed twice 200 ms apart (one mesh fetched, one inspect);
@@ -47,9 +47,10 @@ project, in headless Chromium on SwiftShader, as a visitor sees the page (no fol
   and then served; Rectangular chosen while a sample is fetched (not loaded, the part shown kept; back in Gen by Surface
   a press loads it).
 - part_rect: in Rectangular mode the guide and so the palette are hidden; back in Gen by Surface it is there.
-- part_phones: at 390 x 844 and 360 x 740 (touch) the palette one sideways row under the steps, at most 80 px high,
+- part_phones: at 390 x 844 and 360 x 740 (touch) the palette two columns of four under the steps (one sideways row
+  until the review of 2026-12-14), at most 200 px high,
   the hint saying tap, the page no wider than the window, every tile at least 24 x 24 CSS px, the first tile's focus
-  ring inside the row, the row's tiles one height with each name whole and 4 px or more clear of its tile's edges (the
+  ring inside the grid, the tiles one height with each name whole and 4 px or more clear of its tile's edges (the
   verification of 2026-11-06); a tap loads a sample (its part alone) and brings the 3D view into sight (at once under
   reduced motion).
 - part_firefox (with FPC_FIREFOX=1 and Playwright's Firefox installed): two tiles dragged onto the 3D view in Firefox,
@@ -59,7 +60,7 @@ project, in headless Chromium on SwiftShader, as a visitor sees the page (no fol
   alone, then its face picked and its sensor generated in the browser's engine (Pyodide), the samples' files static, no
   request for /api/ or outside the site.
 - part_schemes: light and dark: the tiles on the surface colour with the text colour, the thumbnails on the 3D view's
-  #f5f5f7 in both, the shown tile edged in the action blue; screenshots of the guide with the palette at 1440 x 900,
+  ground of each (#f5f5f7, the dark stage's #2b2b2f), the shown tile edged in the action blue; screenshots of the guide with the palette at 1440 x 900,
   1920 x 1080, 1366 x 768 and 390 in both, a drag over the view, a sample loaded and one generated, to
   $FPC_BROWSER_OUT/shots (samples_*.png).
 """
@@ -78,7 +79,7 @@ sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from rp import DARK_CHOICE, GEN_URL, SCRATCH, SHOTS, check, summary, wait_until  # noqa: E402
+from rp import DARK_CHOICE, GEN_URL, SCRATCH, SHOTS, check, leave_freely, summary, wait_until  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "web"
@@ -117,6 +118,7 @@ def new_page(browser, width=1440, height=900, scheme="light", touch=False, reduc
                                   device_scale_factor=scale, reduced_motion="reduce" if reduced else "no-preference")
     if scheme == "dark":
         context.add_init_script(DARK_CHOICE)
+    leave_freely(context)
     page = context.new_page()
     page.logs = []
     page.refused = []
@@ -174,7 +176,8 @@ def shown_ok(page, sample_id, s):
 def sample_ok(page, sample_id):
     """A sample's part shown alone (the user's request of 2026-11-06: no face selected, nothing fitted or built, the sensor
     shown before not drawn on it, nor its results below: its review, they had stayed ready to download), the status and
-    Generate sensor asking for the face, and the misses (empty when it is so)."""
+    Generate sensor asking for the face, the guide's step 1 still next until a face is chosen (UI review 2026-12-14, 4.1),
+    and the misses (empty when it is so)."""
     s = state(page)
     got, want = shown_ok(page, sample_id, s)
     mesh = want["mesh"]
@@ -185,7 +188,7 @@ def sample_ok(page, sample_id):
                 "quick": (s["quick"]["kind"], s["quick"]["text"], s["quick"]["generate"]), "guide": s["guide"], "results": page.evaluate(RESULTS)})
     want.update({"selection": None, "ops": 0, "proposals": 0, "overlay": None, "map": None, "on_part": "empty", "building": False, "results": False,
                  "status": ("ok", f"{mesh} loaded", True), "quick": ("idle", "Click the face the sensor goes on, then Generate sensor.", False),
-                 "guide": ["done", "next", "todo"]})
+                 "guide": ["next", "todo", "todo"]})
     return {key: (got[key], want[key]) for key in want if got[key] != want[key]}
 
 
@@ -249,7 +252,8 @@ def drag_tile(page, sample_id, shot=None, onto="centre"):
     page.mouse.move(left + width / 2, top + height / 2, steps=8)
     page.mouse.move(x, y, steps=6)
     page.mouse.move(x + 3, y + 3, steps=2)
-    page.dropped_on = page.evaluate("([x, y]) => { const node = document.elementFromPoint(x, y); return node ? (node.closest('#cadTools, .cad-views, #cadStatus, #cadView')?.id || node.closest('.cad-views') && 'cad-views' || node.tagName) : null; }", [x + 3, y + 3])
+    # The camera row named by its class (it has the id cadViews since its fold on a phone, UI review 2026-12-14 9 phone 2).
+    page.dropped_on = page.evaluate("([x, y]) => { const node = document.elementFromPoint(x, y); const hit = node?.closest('#cadTools, .cad-views, #cadStatus, #cadView'); return node ? (hit?.classList.contains('cad-views') ? 'cad-views' : hit?.id || node.tagName) : null; }", [x + 3, y + 3])
     lit = page.evaluate("() => document.getElementById('cadView').classList.contains('is-dropping')")
     if shot:
         page.screenshot(path=shot)
@@ -301,9 +305,13 @@ GEOMETRY = """() => { const box = node => { if (!node) return null; const r = no
     return {scrollY: Math.round(scrollY), guide: box(guide), own_scroller: guide.scrollHeight > guide.clientHeight || guide.offsetWidth - guide.clientWidth > 1,
             steps: [...document.querySelectorAll('#cadGuide > .flow-step > button')].map(node => box(node).map((v, i) => i === 1 ? v - box(guide)[1] : i === 0 ? v - box(guide)[0] : v)),
             view: box(document.getElementById('cadView')), palette: box(palette),
+            quick: Math.round(document.getElementById('cadQuickGenerate').getBoundingClientRect().bottom + scrollY),
             seen: tiles.filter(r => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth).length,
             cut: [...document.querySelectorAll('#samplePalette .sample-name')].filter(n => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1).map(n => n.textContent),
-            row: palette ? getComputedStyle(palette.querySelector('.sample')).flexDirection : null}; }"""
+            row: palette ? getComputedStyle(palette.querySelector('.sample')).flexDirection : null,
+            grid: [new Set(tiles.map(r => Math.round(r.left))).size, new Set(tiles.map(r => Math.round(r.top))).size],
+            sideways: [document.documentElement.scrollWidth > innerWidth, ...(palette ? [...palette.querySelectorAll('*')].concat(palette)
+                .filter(n => n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)).map(n => n.className) : [])]}; }"""
 
 
 def part_sizes(browser):
@@ -336,6 +344,8 @@ def part_sizes(browser):
                   "in the first screen, compact (a thumbnail beside its name), no name cut",
                   not got["own_scroller"] and got["steps"] == bare["steps"] and got["seen"] == 8 and got["row"] == "row" and not got["cut"]
                   and got["view"] == bare["view"], {key: got[key] for key in ("own_scroller", "seen", "row", "cut", "palette")})
+            check(f"sizes {width} x {height}: Generate sensor inside the first screen (the 3D view's height follows the window's, "
+                  "UI review 2026-12-14 4.5)", got["quick"] <= height, (got["quick"], got["view"]))
         got = measure(1920, 1080)
         check("sizes 1920 x 1080: the tiles a thumbnail over the name, all eight in the first screen, no scroller of the guide's own",
               got["row"] == "column" and got["seen"] == 8 and not got["own_scroller"] and not got["cut"], {key: got[key] for key in ("row", "seen", "cut", "palette")})
@@ -352,8 +362,12 @@ def part_sizes(browser):
         for width, height in ((390, 844), (375, 667)):
             got, bare = measure(width, height, touch=True), measure(width, height, touch=True, without=True)
             lower = (got["view"][1] + got["scrollY"]) - (bare["view"][1] + bare["scrollY"])
-            check(f"sizes {width} x {height}: the palette one row of at most 80 px, the 3D view lower by no more than it",
-                  got["palette"][3] <= 80 and 0 <= lower <= got["palette"][3] + 12, (got["palette"], lower))
+            # A phone's palette two columns of four under the steps, as on the desktop (UI review 2026-12-14, 9 phone 3:
+            # the sideways row of one had cut its third tile in half).
+            check(f"sizes {width} x {height}: the palette two columns of four, every name whole, no sideways scroll of the palette or "
+                  "the page, the 3D view lower by no more than the palette's height",
+                  got["grid"] == [2, 4] and not got["cut"] and got["sideways"] == [False] and got["palette"][2] <= width
+                  and 0 <= lower <= got["palette"][3] + 12, {key: got[key] for key in ("palette", "grid", "cut", "sideways")} | {"lower": lower})
     finally:
         shown.close()
 
@@ -471,8 +485,8 @@ def part_keys(browser):
     page.close()
     # Tabbed to, each of the eight tiles whole in the palette's scroller with its focus ring (3 px out) inside it (the
     # review of 2026-11-06: a browser scrolls a focused element into view only when none of it shows, so below 760 px the
-    # third tile had stayed 61 px past the row, its ring cut): the phone's row sideways, and a short laptop window's two
-    # columns down with Advanced Customization open.
+    # third tile had stayed 61 px past the row, its ring cut): the phone's two columns (a sideways row until the review
+    # of 2026-12-14), and a short laptop window's two columns down with Advanced Customization open.
     rooms = {}
     for width, height, advanced in ((390, 844, False), (360, 740, False), (1024, 640, True)):
         page = new_page(browser, width, height)
@@ -487,10 +501,10 @@ def part_keys(browser):
         scrolled = page.evaluate("() => { const grid = document.querySelector('.sample-grid'); return [grid.scrollLeft, grid.scrollTop]; }")
         rooms[(width, height)].append(scrolled)
         page.close()
-    check("keys: each tile, Tabbed to, whole in the palette's scroller with its focus ring inside it (390 x 844 and 360 x 740 sideways, "
-          "1024 x 640 with Advanced Customization open downward)",
+    check("keys: each tile, Tabbed to, whole in the palette's grid with its focus ring inside it (390 x 844 and 360 x 740 two columns "
+          "that never scroll, since the review of 2026-12-14; 1024 x 640 with Advanced Customization open scrolled downward)",
           all([room["id"] for room in seen[:-1]] == [sample["id"] for sample in SAMPLES] and all(room["room"] >= 2.5 for room in seen[:-1])
-              and max(seen[-1]) > 0 for seen in rooms.values()), rooms)
+              and (max(seen[-1]) > 0 if size[0] > 759 else max(seen[-1]) == 0) for size, seen in rooms.items()), rooms)
 
 
 # The tile focused in the palette's scroller: the least room between its box and the scroller's inside (px; its focus
@@ -623,7 +637,7 @@ def part_race(browser):
     page.close()
 
 
-QUICK = "() => { const b = document.getElementById('cadQuickGenerate'); return {disabled: b.disabled, title: b.title}; }"
+QUICK = "() => { const b = document.getElementById('cadQuickGenerate'); return {disabled: b.disabled || b.getAttribute('aria-disabled') === 'true', title: b.title}; }"
 IDLE = """() => { const s = JSON.parse(document.getElementById('cadState').textContent); return s.busy.length === 0 && s.pending_build === null && s.loading === null
     && !['pending', 'running'].includes(s.default_build) && s.sample.pending === null; }"""
 
@@ -742,6 +756,10 @@ def part_phones(browser):
         for reduced in (False, True):
             page = new_page(browser, width, height, touch=True, reduced=reduced, scale=2)
             open_page(page)
+            if not reduced:
+                arrived = page.evaluate("() => window.scrollY")
+                check(f"phones {width} x {height}: the page does not scroll by itself on arrival (the default sensor built; UI review 2026-12-14, 4.6)",
+                      arrived == 0, arrived)
             tiles = page.evaluate(TILES)
             layout = page.evaluate("""() => { const p = document.getElementById('samplePalette').getBoundingClientRect(); const s = document.getElementById('cadGuide').getBoundingClientRect();
                 const grid = document.querySelector('.sample-grid'); const g = grid.getBoundingClientRect(); const first = grid.querySelector('.sample').getBoundingClientRect();
@@ -750,10 +768,10 @@ def part_phones(browser):
                         ring_room: Math.round(Math.min(first.left - g.left, first.top - g.top))}; }""")
             if not reduced:
                 page.screenshot(path=f"{SHOTS}/samples_guide_{width}_light.png")
-            check(f"phones {width} x {height}: the palette one sideways row under the steps ({layout['height']} px, at most 80), the hint "
-                  "saying tap, the page no wider than the window, every tile at least 24 x 24 px, the first tile's focus ring "
-                  "(3 px out) inside the row",
-                  layout["below"] and layout["rows"] == 1 and layout["scrolls"] and layout["width"] == width and layout["height"] <= 80
+            check(f"phones {width} x {height}: the palette two columns of four under the steps as on the desktop, nothing scrolling sideways "
+                  f"({layout['height']} px, at most 200; the review of 2026-12-14), the hint saying tap, the page no wider than the window, "
+                  "every tile at least 24 x 24 px, the first tile's focus ring (3 px out) inside the grid",
+                  layout["below"] and layout["rows"] == 4 and not layout["scrolls"] and layout["width"] == width and layout["height"] <= 200
                   and layout["hint"] == "Drag onto the 3D view, or tap." and layout["ring_room"] >= 3
                   and all(tile["width"] >= 24 and tile["height"] >= 24 for tile in tiles), (layout, [(t["width"], t["height"]) for t in tiles]))
             # The row's tiles one height, each name clear of its tile's edges and whole (the verification of 2026-11-06:
@@ -762,8 +780,8 @@ def part_phones(browser):
                 const name = tile.querySelector('.sample-name'); const line = name.getBoundingClientRect();
                 return {id: tile.dataset.sample, height: box.height, lines: Math.round(line.height / parseFloat(getComputedStyle(name).lineHeight)),
                         top: line.top - box.top, bottom: box.bottom - line.bottom, whole: name.scrollHeight <= name.clientHeight}; })""")
-            check(f"phones {width} x {height}: the row's tiles one height, each name whole and 4 px or more clear of its tile's top and bottom edges",
-                  len({round(name["height"], 1) for name in names}) == 1 and any(name["lines"] == 2 for name in names)
+            check(f"phones {width} x {height}: the tiles one height, each name whole and 4 px or more clear of its tile's top and bottom edges",
+                  len({round(name["height"], 1) for name in names}) == 1 and all(name["lines"] <= 2 for name in names)
                   and all(name["whole"] and name["top"] >= 4 and name["bottom"] >= 4 for name in names), names)
             # A tap from the top of the page (the guide in sight, the view below it): the sample loads, the 3D view comes
             # into sight, at once under reduced motion.
@@ -777,7 +795,7 @@ def part_phones(browser):
             page.wait_for_timeout(800)
             seen = page.evaluate("() => { const r = document.getElementById('cadView').getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= r.height / 2; }")
             check(f"phones {width} x {height}{' (reduced motion)' if reduced else ''}: a tap loads the sample (its part alone) and brings the 3D view into sight"
-                  f"{' at once' if reduced else ''}", sample_ok(page, "umi-trap-tip5.8") == {} and seen and (not reduced or soon > 0), (sample_ok(page, "umi-trap-tip5.8"), seen, soon))
+                  " at once (UI review 2026-12-14, 4.6: no smooth scroll)", sample_ok(page, "umi-trap-tip5.8") == {} and seen and soon > 0, (sample_ok(page, "umi-trap-tip5.8"), seen, soon))
             check(f"phones {width} x {height}: no console errors", not errors_of(page), errors_of(page)[:4])
             page.close()
 
@@ -794,6 +812,7 @@ def part_schemes(browser):
         looks[scheme] = page.evaluate("""() => { const tile = document.querySelector('#samplePalette [data-sample="arx-x5"]'); const current = document.querySelector('#samplePalette .is-current');
             const s = getComputedStyle(tile); const img = getComputedStyle(tile.querySelector('img'));
             return {surface: s.backgroundColor, text: s.color, thumb: img.backgroundColor, edge: getComputedStyle(current).borderTopColor,
+                    view: getComputedStyle(document.querySelector('.cad-view')).backgroundColor,
                     guide: getComputedStyle(document.getElementById('flowGuide')).backgroundColor}; }""")
         page.locator("#flowGuide").screenshot(path=f"{SHOTS}/samples_guide_1440_{scheme}.png")
         page.screenshot(path=f"{SHOTS}/samples_page_1440_{scheme}.png")
@@ -810,11 +829,11 @@ def part_schemes(browser):
         open_page(page)
         page.locator("#flowGuide").screenshot(path=f"{SHOTS}/samples_guide_390_{scheme}.png")
         page.close()
-    check("schemes: the tiles on the surface colour with the text colour in each scheme, the thumbnails on the 3D view's #f5f5f7 in "
-          "both, the shown tile edged in the action blue",
+    check("schemes: the tiles on the surface colour with the text colour in each scheme, the thumbnails on the 3D view's ground of "
+          "each (#f5f5f7, the dark stage's #2b2b2f), the shown tile edged in the action blue",
           looks["light"]["surface"] == "rgb(255, 255, 255)" and looks["dark"]["surface"] == "rgb(28, 28, 30)"
           and looks["light"]["text"] == "rgb(29, 29, 31)" and looks["dark"]["text"] == "rgb(245, 245, 247)"
-          and looks["light"]["thumb"] == looks["dark"]["thumb"] == "rgb(245, 245, 247)"
+          and looks["light"]["thumb"] == looks["light"]["view"] == "rgb(245, 245, 247)" and looks["dark"]["thumb"] == looks["dark"]["view"] == "rgb(43, 43, 47)"
           and looks["light"]["edge"] == looks["dark"]["edge"] == "rgb(0, 113, 227)", looks)
 
 

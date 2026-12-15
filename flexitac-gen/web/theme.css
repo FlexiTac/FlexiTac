@@ -6,9 +6,12 @@
    - No @layer, @import or @font-face, no external url(): the system font stack, url() only data:.
    - Light, and dark once the visitor turns it on (the user's request of 2026-11-06: light by default, whatever the
      system's prefers-color-scheme; the header's toggle sets <html data-theme="dark">, web/theme.js, kept per visitor).
-     In dark the page's shell takes the dark palette, the drawing areas stay light lightboxes (.cad-view-wrap with the
-     3D view and its pills, .canvas-wrap, .stacked-canvas, .cad-flat) that declare the light palette again; their
-     drawings keep their own colours.  Every dark rule hangs on :root:where([data-theme="dark"]) (for :root's own) or
+     In dark the page's shell takes the dark palette.  The 2D drawings stay light paper (.canvas-wrap, .cad-flat, and a
+     figure's controls on them): lightboxes that declare the light palette again.  The 3D views are dark stages since
+     the UI review of 2026-12-14 (8.1, the second step): .cad-view-wrap with the 3D view and its pills, and the stacked
+     card's two figures with their controls take the dark palette once more (the dark shell's rule names them after the
+     lightboxes' list), the view's ground #2b2b2f and the figures' a dark gradient; their drawings keep their own
+     colours (web/cad/viewer.js reads the view's ground and its two inks from here).  Every dark rule hangs on :root:where([data-theme="dark"]) (for :root's own) or
      :where(:root[data-theme="dark"]) before the selector: :where() adds nothing to the specificity, so each dark rule
      outranks exactly what it did under the system's dark scheme (until 2026-11-06), and the dark look is as it was.
    - Colour as Apple uses it (2026-11-04): nearly monochrome (the text greys on white and #f5f5f7, grey fills); the
@@ -21,7 +24,9 @@
 :root {
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", system-ui, Roboto, "Noto Sans", Ubuntu, Cantarell, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  /* Radii (concentric: an inner radius is the outer one less the padding between them). */
+  /* Radii, three steps and the pill (the UI review of 2026-12-14): 8 px controls, 12 px floating panels and inset groups,
+     18 px cards; --r-xs only for a thumb inside an 8 px track (concentric: an inner radius is the outer one less the
+     padding between them). */
   --r-xs:6px; --r-sm:8px; --r-md:12px; --r-lg:18px; --r-pill:980px;
   /* Spacing on a 4 px grid. */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px;
@@ -58,7 +63,9 @@
   --link:#0066cc; --focus:#0071e3;
   /* States, each defined once; the pass green only as a small mark (a dot), never a fill, a badge or a sentence */
   --ok:#008009; --ok-tint:#f2fbf2; --warn:#b64400; --warn-tint:#fff4e5; --error:#e30000; --error-tint:#fff5f5;
-  --disabled-bg:#e8e8ed; --disabled-text:#86868b;
+  /* Off: one look for every button and field (the UI review of 2026-12-14), the grey ground, its text 3.70 on it (Generate
+     sensor's white outlined pill was 3.62, the others 2.97) */
+  --disabled-bg:#e8e8ed; --disabled-text:#76767b;
   /* The header's bar; the secondary text on a grey pill (--text-2 is 4.26 there); the guide's hover (half way to the
      white row of the step in view) */
   --nav:#fbfbfd; --text-2-on-fill:#56565b; --lift-hover:rgba(255,255,255,.5);
@@ -69,7 +76,9 @@
   --base-edge:#c2185b; --base-tint:#fdf0f5; --base-text:#7a1040; --base-hover:#fbe9f1;
   /* styles.css's own names, pointed at the palette (its var() uses follow) */
   --ink:var(--text); --muted:var(--text-2); --paper:var(--bg); --card:#fff; --line:var(--separator);
-  /* Shadows */
+  /* Shadows: two (the UI review of 2026-12-14), the cards' (and what lies on the page as a card: the samples, the guide's
+     row in view) and what floats (the material panels, the window, a card hovered, a segmented switch's thumb);
+     --shadow-thumb is the header's mode switch's alone (the header is not part of that change). */
   --shadow-card:0 1px 2px rgba(0,0,0,.04), 0 4px 14px rgba(0,0,0,.06);
   --shadow-float:0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.12);
   --shadow-thumb:0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04);
@@ -81,10 +90,14 @@
 
 /* The dark shell (Apple's dark grouped palette).  WCAG on #1c1c1e / #2c2c2e: --text 15.6 / 12.8, --text-2 6.61 / 5.42,
    --link 5.64 / 4.62, --ok 8.42 / 6.89, --warn 8.28 / 6.78, --error 6.03 / 4.94 (#ff453a would be 4.09 on #2c2c2e),
-   each on its tint 6.17, 6.59, 5.08; --control-border 4.09 / 3.35; --focus 5.64; white on --accent as in light. */
-:root:where([data-theme="dark"]) {
+   each on its tint 6.17, 6.59, 5.08; --control-border 4.09 / 3.35; --focus 5.64; white on --accent as in light.
+   The ground #121214 for pure black (the UI review of 2026-12-14, 8.1: as the Library's since its first step).  The
+   stages (the 3D views and the stacked card's figures with their controls) take this palette again. */
+:root:where([data-theme="dark"]),
+:where(:root[data-theme="dark"]) .cad-view-wrap, :where(:root[data-theme="dark"]) .stacked-canvas,
+:where(:root[data-theme="dark"]) .stack-figure .figure-tools, :where(:root[data-theme="dark"]) .stack-figure .figure-reset {
   color-scheme:dark;
-  --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e; --well:#000; --control-bg:#2c2c2e; --thumb:#636366;
+  --bg:#121214; --surface:#1c1c1e; --surface-2:#2c2c2e; --well:#121214; --control-bg:#2c2c2e; --thumb:#636366;
   --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#8e8e93;
   --separator:#424245; --hairline:rgba(255,255,255,.1); --control-border:#7c7c80;
   --fill:rgba(118,118,128,.24); --fill-hover:rgba(118,118,128,.32); --fill-press:rgba(118,118,128,.4); --selection:rgba(255,255,255,.08);
@@ -93,7 +106,7 @@
   --accent-tint:rgba(10,132,255,.2);
   --link:#2997ff; --focus:#2997ff;
   --ok:#30d158; --ok-tint:#1f3526; --warn:#ff9f0a; --warn-tint:#3c2e1b; --error:#ff6961; --error-tint:#402322;
-  --disabled-bg:#2c2c2e; --disabled-text:#6e6e73;
+  --disabled-bg:#2c2c2e; --disabled-text:#8e8e93;
   /* Apple's dark navigation bar; on the grey pill --text-2 is 5.33 (4.77 hovered) */
   --nav:#161617; --text-2-on-fill:var(--text-2); --lift-hover:rgba(255,255,255,.06);
   /* the inset group a step lighter than the card (--text-2 5.42 on it) */
@@ -121,15 +134,27 @@
   a { text-decoration:underline; }
 }
 @media (prefers-contrast: more) {
-  :root:where([data-theme="dark"]) { --text-2:#d1d1d6; --separator:#8e8e93; --hairline:rgba(255,255,255,.4); --control-border:#a1a1a6; --material:rgba(30,30,32,.96); }
+  :root:where([data-theme="dark"]),
+  :where(:root[data-theme="dark"]) .cad-view-wrap, :where(:root[data-theme="dark"]) .stacked-canvas,
+  :where(:root[data-theme="dark"]) .stack-figure .figure-tools, :where(:root[data-theme="dark"]) .stack-figure .figure-reset {
+    --text-2:#d1d1d6; --separator:#8e8e93; --hairline:rgba(255,255,255,.4); --control-border:#a1a1a6; --material:rgba(30,30,32,.96); }
 }
 /* Less transparency (the system setting), or no backdrop filter: the material solid. */
 @media (prefers-reduced-transparency: reduce) {
   :root, .cad-view-wrap, .canvas-wrap, .stacked-canvas, .cad-flat, .figure-tools, .figure-reset { --material:rgba(255,255,255,.96); --blur:none; }
 }
-@media (prefers-reduced-transparency: reduce) { :root:where([data-theme="dark"]) { --material:rgba(30,30,32,.96); } }
+@media (prefers-reduced-transparency: reduce) {
+  :root:where([data-theme="dark"]),
+  :where(:root[data-theme="dark"]) .cad-view-wrap, :where(:root[data-theme="dark"]) .stacked-canvas,
+  :where(:root[data-theme="dark"]) .stack-figure .figure-tools, :where(:root[data-theme="dark"]) .stack-figure .figure-reset { --material:rgba(30,30,32,.96); }
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root, .cad-view-wrap, .canvas-wrap, .stacked-canvas, .cad-flat, .figure-tools, .figure-reset { --material:rgba(255,255,255,.96); --blur:none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:where([data-theme="dark"]),
+  :where(:root[data-theme="dark"]) .cad-view-wrap, :where(:root[data-theme="dark"]) .stacked-canvas,
+  :where(:root[data-theme="dark"]) .stack-figure .figure-tools, :where(:root[data-theme="dark"]) .stack-figure .figure-reset { --material:rgba(30,30,32,.96); }
 }
 
 /* 2. Type: the system font, its size and leading left as styles.css has them (the drawings' captions inherit them). -- */
@@ -142,6 +167,8 @@ input:focus,select:focus { outline:2px solid var(--focus); outline-offset:0; bor
 .masthead-link:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .masthead-tagline a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:2px; }
 .mode-picker input:focus-visible + span { outline:2px solid var(--focus); outline-offset:-2px; }
+.skip-link:focus { border-radius:var(--r-pill); background:var(--surface); color:var(--link); font-size:14px; font-weight:600;
+  box-shadow:0 0 0 1px var(--hairline), var(--shadow-float); outline:2px solid var(--focus); outline-offset:2px; }
 .cad-tools input:focus-visible + span,.cad-view-tools button:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
 .cad-view:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 /* The 3D view's WebGL canvas paints over its own inset outline: the ring again on a layer above it (under the pills,
@@ -165,9 +192,10 @@ input:focus,select:focus { outline:2px solid var(--focus); outline-offset:0; bor
 /* 5. Buttons, five tiers --------------------------------------------------------------------------------------------
    Blue fills only each region's one primary action: the large blue pill (44 px: the form's Generate & validate,
    Generate sensor, the Gerber ZIPs) and the blue pill (36 px: Advanced Customization's Generate & validate, or Fit while it is the
-   guide's next step).  Every other action is Apple's grey secondary pill (36 px: Fit otherwise, Regenerate; 30 px: Use
-   the full field), the white outlined pill (the other
-   files, the workspace's buttons) or the plain button (Show all checks).  A press darkens, never scales; the white and
+   guide's next step).  Every other action is Apple's grey secondary pill (36 px: Fit otherwise, Regenerate, Use the full
+   field), the white outlined pill (36 px: the other files, the workspace's buttons) or the plain button (36 px: Show all
+   checks); 28 px only inside a figure (the 3D view's camera, the zoom, Reset view, the switches' tracks; the UI review of
+   2026-12-14: three heights, 44, 36 and 28).  A press darkens, never scales; the white and
    plain ones darken by an overlay (background-image), so a state's own background (Edit border on) stays under it. */
 .primary { min-height:44px; padding:0 22px; border:0; border-radius:var(--r-pill); background:var(--accent); color:#fff; font-size:17px; font-weight:600; letter-spacing:-.01em; }
 .primary:hover { background:var(--accent-hover); }
@@ -187,11 +215,16 @@ body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:
 body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:disabled):active { background:var(--accent-press); }
 .cad-workspace .cad-quick button.cad-quick-generate { width:auto; min-width:220px; min-height:44px; padding:0 28px; border:1px solid transparent; border-radius:var(--r-pill);
   background:var(--accent); color:#fff; font-size:17px; font-weight:600; cursor:pointer; }
-.cad-workspace .cad-quick button.cad-quick-generate:hover:not(:disabled) { background:var(--accent-hover); }
-.cad-workspace .cad-quick button.cad-quick-generate:active:not(:disabled) { background:var(--accent-press); }
-/* Off (generating, no surface chosen, the border being edited or the sensor already the selection's): a quiet outlined
-   pill, the guide's next step and the Gerber ZIPs the blue ones then; its title still says why. */
-.cad-workspace .cad-quick button.cad-quick-generate:disabled { background:var(--control-bg); border-color:var(--separator); color:var(--text-3); box-shadow:none; cursor:default; opacity:1; }
+.cad-workspace .cad-quick button.cad-quick-generate:hover:not(:disabled,[aria-disabled="true"]) { background:var(--accent-hover); }
+.cad-workspace .cad-quick button.cad-quick-generate:active:not(:disabled,[aria-disabled="true"]) { background:var(--accent-press); }
+/* Off (generating, no surface chosen, the border being edited or the sensor already the selection's): every button's
+   off look, the grey ground (the UI review of 2026-12-14: no longer a white outlined pill of its own), the guide's next
+   step and the Gerber ZIPs the blue ones then; its title still says why.  Off while it holds the focus it is
+   aria-disabled (main.js renderQuick), the same look. */
+.cad-workspace .cad-quick button.cad-quick-generate:disabled,.cad-workspace .cad-quick button.cad-quick-generate[aria-disabled="true"] { background:var(--disabled-bg); border-color:var(--disabled-bg); color:var(--disabled-text); box-shadow:none; cursor:default; opacity:1; }
+/* At work on the user's sensor (main.js renderQuick, UI review 2026-12-14 4.1): still blue, never the off look; its
+   translucency and the ring turning inside are styles.css's. */
+.cad-workspace .cad-quick button.cad-quick-generate.is-running { padding-left:48px; border-color:transparent; background:var(--accent); color:#fff; cursor:progress; }
 /* Shrink to fit (2026-11-17): Apple's grey secondary pill beside Generate sensor, shown only while the curved selection
    stretches beyond the strain limit; its line, how far, in the secondary grey. */
 .cad-workspace .cad-quick button.cad-shrink { min-height:36px; margin-left:12px; padding:0 18px; border:0; border-radius:var(--r-pill); background:var(--fill);
@@ -199,12 +232,19 @@ body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:
 .cad-workspace .cad-quick button.cad-shrink:hover { background:var(--fill-hover); }
 .cad-workspace .cad-quick button.cad-shrink:active { background:var(--fill-press); }
 .cad-quick .cad-shrink-note { margin-left:12px; min-width:0; color:var(--text-2); font-size:13px; line-height:1.3; }
+/* Over the strain limit (main.js renderQuick, .is-shrink; UI review 2026-12-14 4.3) Shrink to fit is the one to press:
+   the blue is its, Generate sensor beside it the grey secondary pill (off, the off look as ever). */
+.cad-workspace .cad-quick.is-shrink button.cad-shrink:not(:disabled) { background:var(--accent); color:#fff; }
+.cad-workspace .cad-quick.is-shrink button.cad-shrink:not(:disabled):hover { background:var(--accent-hover); }
+.cad-workspace .cad-quick.is-shrink button.cad-shrink:not(:disabled):active { background:var(--accent-press); }
+.cad-workspace .cad-quick.is-shrink button.cad-quick-generate:not(:disabled,[aria-disabled="true"],.is-running) { background:var(--fill); color:var(--text); }
+.cad-workspace .cad-quick.is-shrink button.cad-quick-generate:not(:disabled,[aria-disabled="true"],.is-running):hover { background:var(--fill-hover); }
 
-.download-actions button { min-height:34px; padding:0 14px; border:1px solid var(--control-border); border-radius:var(--r-pill); background:var(--control-bg); color:var(--text);
+.download-actions button { min-height:36px; padding:0 14px; border:1px solid var(--control-border); border-radius:var(--r-pill); background:var(--control-bg); color:var(--text);
   font-size:13px; font-weight:500; cursor:pointer; }
 .download-actions button:hover:not(:disabled) { background-image:var(--hover-overlay); }
 .download-actions button:active:not(:disabled) { background-image:var(--press-overlay); }
-.download-actions button:disabled { color:var(--disabled-text); border-color:var(--separator); cursor:not-allowed; }
+.download-actions button:disabled { background-color:var(--disabled-bg); color:var(--disabled-text); border-color:var(--disabled-bg); cursor:not-allowed; }
 .download-actions button.download-main { min-height:44px; padding:0 20px; border-color:var(--accent); background:var(--accent); color:#fff; font-size:17px; font-weight:600; letter-spacing:-.01em; }
 .download-actions button.download-main:hover:not(:disabled) { border-color:var(--accent-hover); background:var(--accent-hover); }
 .download-actions button.download-main:active:not(:disabled) { border-color:var(--accent-press); background:var(--accent-press); }
@@ -221,11 +261,11 @@ body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:
 
 /* Use the full field: the grey secondary pill on the mask note's tint, as Regenerate on the stale banner's (the form's
    blue is its Generate & validate; on either tint the text 11.4 or more light, 7.86 dark, pressed). */
-.mask-note button { min-height:30px; margin-top:8px; padding:0 14px; border:0; border-radius:var(--r-pill); background:var(--fill); color:var(--text); font-size:13px; font-weight:600; }
+.mask-note button { min-height:36px; margin-top:8px; padding:0 14px; border:0; border-radius:var(--r-pill); background:var(--fill); color:var(--text); font-size:13px; font-weight:600; }
 .mask-note button:hover { background:var(--fill-hover); }
 .mask-note button:active { background:var(--fill-press); }
 
-.drc-bar button { min-height:30px; padding:0 10px; border:0; border-radius:var(--r-pill); background:transparent; color:var(--link); font-size:13px; font-weight:500; }
+.drc-bar button { min-height:36px; padding:0 10px; border:0; border-radius:var(--r-pill); background:transparent; color:var(--link); font-size:13px; font-weight:500; }
 /* It sits on the design checks' well (section 13): hovered the card's surface, pressed that with the faint overlay (the
    link 5.57 / 5.10, dark 5.64 / 4.63; a grey fill left it at 4.46, 4.41 pressed in dark). */
 .drc-bar button:hover { background:var(--surface); }
@@ -233,11 +273,11 @@ body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:
 
 /* The workspace's own buttons: white outlined pills.  The 3D view's tools and camera and the border bar, whose rules of
    the same specificity come later, are the workspace's (section 11): rows and text buttons on the material pills. */
-.cad-workspace button:not(.primary) { min-height:30px; padding:0 12px; border:1px solid var(--control-border); border-radius:var(--r-pill); background:var(--control-bg); color:var(--text);
+.cad-workspace button:not(.primary) { min-height:36px; padding:0 12px; border:1px solid var(--control-border); border-radius:var(--r-pill); background:var(--control-bg); color:var(--text);
   font-size:13px; font-weight:500; }
 .cad-workspace button:not(.primary):hover:not(:disabled) { background-image:var(--hover-overlay); }
 .cad-workspace button:not(.primary):active:not(:disabled) { background-image:var(--press-overlay); }
-.cad-workspace button:not(.primary):disabled { color:var(--disabled-text); border-color:var(--separator); cursor:not-allowed; }
+.cad-workspace button:not(.primary):disabled { background-color:var(--disabled-bg); color:var(--disabled-text); border-color:var(--disabled-bg); cursor:not-allowed; }
 /* The two that take something away, in the error red. */
 #cadRemove:not(:disabled),#cadBorderDelete:not(:disabled) { color:var(--error); }
 
@@ -248,20 +288,21 @@ body:has(#guideSubsteps .flow-substep[data-substep="fit"].is-next) #cadFit:not(:
 
 /* 6. Segmented controls -------------------------------------------------------------------------------------------
    A grey track, the chosen segment a white thumb (it does not slide); chosen as before, by aria-selected / aria-pressed.
-   Segments 24 px tall (12 px text, 500: the same width chosen or not) in a 28 px track.  The look bar holds its label
+   Segments 24 px tall (12 px text, 500; the chosen one's 600: the white thumb alone is 1.15:1 on the track, the UI review
+   of 2026-12-14) in a 28 px track.  The look bar holds its label
    too: its buttons are the track (28 px), the thumb their ::before (2 px in). */
 .preview-tabs,.mode-switch { gap:0; padding:2px; border-radius:var(--r-sm); background:var(--fill); }
 .preview-tabs button,.mode-switch button { border:1px solid transparent; border-radius:var(--r-xs); background:transparent; color:var(--text); padding:3px 12px; font-size:12px; line-height:16px; font-weight:500; }
 .preview-tabs button:not([aria-selected="true"]):hover,.mode-switch button:not([aria-pressed="true"]):hover { background:var(--fill); }
-.preview-tabs button[aria-selected="true"],.mode-switch button[aria-pressed="true"] { color:var(--text); border-color:transparent; background:var(--thumb); box-shadow:var(--shadow-thumb); }
+.preview-tabs button[aria-selected="true"],.mode-switch button[aria-pressed="true"] { color:var(--text); border-color:transparent; background:var(--thumb); box-shadow:var(--shadow-float); font-weight:600; }
 .look-bar { gap:0; color:var(--text-2); font-size:12px; }
 .look-bar span { font-weight:600; margin-right:8px; }
 .look-bar button { position:relative; z-index:0; border:1px solid transparent; border-radius:0; background:var(--fill); color:var(--text); padding:5px 12px; font-size:12px; line-height:16px; font-weight:500; }
 .look-bar button:first-of-type { border-radius:var(--r-sm) 0 0 var(--r-sm); }
 .look-bar button:last-of-type { border-radius:0 var(--r-sm) var(--r-sm) 0; }
 .look-bar button:not([aria-pressed="true"]):hover { background:var(--fill-hover); }
-.look-bar button[aria-pressed="true"] { color:var(--text); border-color:transparent; background:var(--fill); }
-.look-bar button[aria-pressed="true"]::before { content:""; position:absolute; inset:2px; z-index:-1; border-radius:var(--r-xs); background:var(--thumb); box-shadow:var(--shadow-thumb); }
+.look-bar button[aria-pressed="true"] { color:var(--text); border-color:transparent; background:var(--fill); font-weight:600; }
+.look-bar button[aria-pressed="true"]::before { content:""; position:absolute; inset:2px; z-index:-1; border-radius:var(--r-xs); background:var(--thumb); box-shadow:var(--shadow-float); }
 
 /* 7. Fields ---------------------------------------------------------------------------------------------------------
    Rounded, the control border; a select drawn without the platform's arrow, a grey chevron instead (a data: image).
@@ -320,7 +361,18 @@ details > summary::before { content:""; display:inline-block; width:.75em; heigh
 .drc-table thead th { color:var(--muted); font-weight:600; border-bottom-color:var(--separator); }
 .drc-table tbody th { font-weight:600; }
 .drc-table tr.is-fail { background:var(--error-tint); }
-.drc-badge { padding:1px 6px; border-radius:var(--r-pill); font-size:11px; font-weight:600; letter-spacing:.02em; }
+/* Type, a first step (the UI review of 2026-12-14, section 8: 20 type sizes, the smallest 9.92 px, six of them
+   fractional): the tables and the fact lists, whose rem sizes of styles.css this file had left, take whole sizes and
+   none under 12 px: 12 px, a table's caption 13 px. */
+.drc-table,.drc-where,.drc-note,.cad-facts,.cad-table,.cad-range-value { font-size:12px; }
+.drc-table caption,.cad-table caption { font-size:13px; }
+/* The second step (the same section): the text that is read and stood under 12 px takes 12: the checks' badges, the
+   Rectangular fields' ranges, Tail exit edge's legend, a routing advice's code.  What stays smaller: a digit in its
+   ring (the guide's sub-steps, the tools' numbers), the tools' menu's "Optional" and edge name (small by the request of
+   2026-11-17, in a 150 px row), code in the monospace face, and a sample's name on a compact tile (11 px on a 13 px
+   line: two lines in the 30 px tile that moves nothing, styles.css; at 12 px the tiles grew and the names were cut). */
+.drc-badge { padding:1px 6px; border-radius:var(--r-pill); font-size:12px; font-weight:600; letter-spacing:.02em; }
+.cad-sides legend,.cad-advice small { font-size:12px; }
 .drc-badge.pass { background:transparent; }
 .drc-badge.fail { background:var(--error-tint); }
 
@@ -330,6 +382,8 @@ details > summary::before { content:""; display:inline-block; width:.75em; heigh
    16 + 44 + 10 + 20 + 13 px and the hairline make styles.css's 104 px minimum. */
 .masthead { padding:16px clamp(24px,5vw,76px) 13px; border-bottom:1px solid var(--hairline); color:var(--text); background:var(--nav); }
 .masthead h1 { font-size:28px; line-height:1.14; font-weight:600; letter-spacing:.007em; }
+/* The mark's plate a step up from the bar in dark (#2c2c2e on --nav #161617), so that it shows on the bar. */
+:where(:root[data-theme="dark"]) .masthead-mark-plate { fill:#2c2c2e; }
 .masthead-tagline { font-size:14px; line-height:1.43; color:var(--text-2); }
 .masthead-tagline a { color:var(--link); font-weight:inherit; }
 .masthead-tagline a:hover { color:var(--link); text-decoration-thickness:2px; }
@@ -388,7 +442,7 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .flow-step.is-done:not(:last-child)::before { background:var(--text-3); }
 .flow-step > button { border-radius:var(--r-sm); }
 .flow-step > button:hover { background:var(--lift-hover); }
-.flow-step.is-here > button { border-color:var(--hairline); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.flow-step.is-here > button { border-color:var(--hairline); background:var(--lift-hover); box-shadow:none; }
 .flow-no { border-color:var(--separator); background:var(--surface); color:var(--text-2); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
 .flow-step.is-done .flow-no { border-color:transparent; background:var(--fill); color:var(--text-2-on-fill); }
 .flow-step.is-next .flow-no { border-color:var(--accent); background:var(--accent); color:#fff; box-shadow:none; }
@@ -396,6 +450,13 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .flow-text strong { font-size:15px; line-height:20px; font-weight:600; letter-spacing:-.01em; color:var(--text); }
 .flow-step.is-next .flow-text strong { color:var(--link); }
 .flow-text > span { font-size:13px; line-height:1.38; color:var(--text-2); }
+/* A finished step (main.js renderGuide; UI review 2026-12-14, 4.1): a tick in its circle, its instruction replaced by the
+   one fact it produced. */
+.flow-step.is-done .flow-no { font-size:0; }
+.flow-step.is-done .flow-no::after { content:"\2713"; font-size:14px; font-weight:700; }
+.flow-step.has-fact .flow-text > span:not(.flow-fact) { display:none; }
+.flow-text > span.flow-fact { font-variant-numeric:tabular-nums; }
+.flow-text > span.flow-fact:empty { display:none; }
 /* Advanced Customization: a text button in the link blue, its arrow on the titles' edge; open, only the arrow turns.
    Its two steps are 32 px rows, numbered like the steps. */
 .flow-more { margin:0 0 4px 40px; }
@@ -406,23 +467,25 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .flow-substeps { margin:4px 0 0 14px; border-left-color:var(--separator); }
 .flow-substep button { min-height:32px; padding:4px 8px; border-radius:var(--r-sm); color:var(--text); font-size:13px; font-weight:600; }
 .flow-substep button:hover { background:var(--lift-hover); }
-.flow-substep.is-here button { border-color:var(--hairline); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.05); }
+.flow-substep.is-here button { border-color:var(--hairline); background:var(--surface); box-shadow:var(--shadow-card); }
 .flow-sub-no { border-color:var(--separator); background:var(--surface); color:var(--text-2); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
 .flow-substep.is-done .flow-sub-no { border-color:transparent; background:var(--fill); color:var(--text-2-on-fill); }
 .flow-substep.is-next button { color:var(--link); }
 .flow-substep.is-next .flow-sub-no { border-color:var(--accent); background:var(--accent); color:#fff; }
-/* The samples (styles.css's tiles): white cards on the guide's grey (dark: the surface), a hairline edge, the 3D view's
-   #f5f5f7 behind each thumbnail in either scheme (a lightbox, as the view it is drawn in); the one shown edged in the
+/* The samples (styles.css's tiles): white cards on the guide's grey (dark: the surface), a hairline edge; behind each
+   thumbnail (the part alone, no ground of its own: tools/browser/sample_thumbs.py) the 3D view's ground of the look,
+   #f5f5f7 and in the dark look the stage's #2b2b2f, as the view draws the part there; the one shown edged in the
    action blue; hover the plain buttons' overlay, at once. */
 .sample-palette { border-top-color:var(--separator); }
 .sample-palette-title { font-size:15px; line-height:20px; font-weight:600; letter-spacing:-.01em; color:var(--text); }
 .sample-palette-hint { font-size:12px; line-height:16px; color:var(--text-2); }
-.sample { border-color:var(--hairline); border-radius:var(--r-md); background-color:var(--surface); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.04); }
+.sample { border-color:var(--hairline); border-radius:var(--r-md); background-color:var(--surface); color:var(--text); box-shadow:var(--shadow-card); }
 .sample:hover { border-color:var(--separator); background-image:var(--hover-overlay); }
 .sample:active { background-image:var(--press-overlay); }
 .sample:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
 .sample.is-current { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
 .sample img { border-radius:var(--r-xs); background:#f5f5f7; }
+:where(:root[data-theme="dark"]) .sample img { background:#2b2b2f; }
 .sample-name { font-size:12px; line-height:15px; font-weight:600; color:var(--text); }
 @media (min-width:760px) and (max-width:980px) { .sample-palette { border-left-color:var(--separator); } }
 @media (forced-colors: active) {
@@ -447,9 +510,11 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
    are link-blue disclosures, open a settings group (rows on the inset grey, hairlines between them). */
 .cad-filebar { gap:8px 16px; padding:10px 20px; background:transparent; }
 .cad-filebar-label { font-size:13px; font-weight:600; }
-.cad-filebar input[type="file"] { padding:0; border:0; border-radius:var(--r-pill); background:transparent; color:var(--text-2); font-size:13px; }
-.cad-filebar input[type="file"]::file-selector-button { min-height:30px; margin:0 10px 0 0; padding:0 14px; border:1px solid var(--control-border); border-radius:var(--r-pill);
-  background:var(--control-bg); color:var(--text); font-family:inherit; font-size:inherit; font-weight:500; cursor:pointer; }
+/* Only its button shows: the browser's own "No file chosen" or file name hidden (font-size 0; the 3D view's status names
+   the model loaded, UI review 2026-12-14 4.6). */
+.cad-filebar input[type="file"] { padding:0; border:0; border-radius:var(--r-pill); background:transparent; color:transparent; font-size:0; }
+.cad-filebar input[type="file"]::file-selector-button { min-height:36px; margin:0; padding:0 14px; border:1px solid var(--control-border); border-radius:var(--r-pill);
+  background:var(--control-bg); color:var(--text); font-family:inherit; font-size:13px; font-weight:500; cursor:pointer; }
 .cad-filebar input[type="file"]::file-selector-button:hover { background-image:var(--hover-overlay); }
 .cad-filebar input[type="file"]::file-selector-button:active { background-image:var(--press-overlay); }
 /* It acts as a button: its ring for the keyboard only. */
@@ -469,9 +534,9 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
    and a hovered link 4.24, 3.30 in dark), its buttons link-blue text buttons, Delete corner the error red (section 5);
    hovered the faint overlay (link 5.10 / 4.63), pressed the same in dark (the stronger one left the link at 3.79). */
 .cad-border-bar { gap:4px 6px; padding:6px 14px; background:var(--surface); }
-.cad-workspace .cad-border-bar button { min-height:28px; padding:0 10px; border-color:transparent; background:transparent; color:var(--link); font-size:13px; }
+.cad-workspace .cad-border-bar button { min-height:36px; padding:0 10px; border-color:transparent; background:transparent; color:var(--link); font-size:13px; }
 :where(:root[data-theme="dark"]) .cad-workspace .cad-border-bar button:active:not(:disabled) { background-image:var(--hover-overlay); }
-.cad-workspace .cad-border-bar button:disabled { border-color:transparent; }
+.cad-workspace .cad-border-bar button:disabled { border-color:transparent; background-color:transparent; }
 /* The two red ones hovered and pressed on the error tint (4.60 / 5.03), not a grey that would take the red under 4.5. */
 .cad-workspace .cad-border-bar #cadBorderDelete:hover:not(:disabled),.cad-workspace .cad-border-bar #cadBorderDelete:active:not(:disabled),
 .cad-workspace .cad-view-tools #cadRemove:hover:not(:disabled),.cad-workspace .cad-view-tools #cadRemove:active:not(:disabled) { background-image:none; background-color:var(--error-tint); }
@@ -482,6 +547,9 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 /* The 3D view: Apple's grey (viewer.js clears to the same #f5f5f7); a file dragged over it a dashed blue frame, the
    border being edited the drawings' blue (styles.css). */
 .cad-view { background:#f5f5f7; }
+/* Dark: the stage's ground, and lighter inks for the two markers that cross it (viewer.js cssGround, cssInk: the
+   selection's outline, navy, and the rings where a board leaves the surface, a dark purple). */
+:where(:root[data-theme="dark"]) .cad-view { background:#2b2b2f; --cad-ink-outline:#8ab4ff; --cad-ink-leave:#c7a6ff; }
 .cad-drop { border-color:var(--text-3); border-radius:var(--r-md); color:var(--text-2); font-size:13px; background:rgba(255,255,255,.72); }
 .cad-drop strong { color:var(--text); font-size:17px; font-weight:600; }
 .cad-file-link { font-weight:600; }
@@ -493,18 +561,21 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
    the corner, as before).  One blur for each group, not one for each button. */
 .cad-view-tools,.cad-views,.cad-status { background:var(--material); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
   box-shadow:0 0 0 1px var(--hairline), var(--shadow-float); }
-.cad-view-tools { gap:2px; padding:6px; border-radius:14px; }
+.cad-view-tools { gap:2px; padding:6px; border-radius:var(--r-md); }
 .cad-tools { gap:2px; margin:0 0 4px; padding:0 0 4px; border-bottom:1px solid var(--separator); }
 .cad-tools span,.cad-workspace .cad-view-tools button { min-height:36px; padding:8px 12px; border:1px solid transparent; border-radius:var(--r-sm); background:transparent;
   color:var(--text); font-size:13px; line-height:18px; font-weight:500; box-shadow:none; }
 .cad-tools input:not(:checked):hover + span { background:var(--fill); }
 .cad-tools input:checked + span { border-color:transparent; background:var(--accent-tint); color:var(--link); }
+/* On the dark stage the link blue on its tint is 4.14 (under 4.5): the chosen tool in the text colour, its tint and its
+   blue number kept. */
+:where(:root[data-theme="dark"]) .cad-tools input:checked + span { color:var(--text); }
 /* While the border is edited the click tools are not in use: the chosen one plain, so Done editing is the one blue. */
 .cad-view-tools:has(.cad-edit-border[aria-pressed="true"]) .cad-tools input:checked + span { background:transparent; color:var(--text); }
 .cad-workspace .cad-view-tools button:hover:not(:disabled) { background-image:linear-gradient(var(--fill),var(--fill)); }
 .cad-workspace .cad-view-tools button:active:not(:disabled) { background-image:linear-gradient(var(--fill-press),var(--fill-press)); }
 /* Off: the label colour at styles.css's .55, readable and plainly off. */
-.cad-workspace .cad-view-tools button:disabled { border-color:transparent; color:var(--text); }
+.cad-workspace .cad-view-tools button:disabled { border-color:transparent; background-color:transparent; color:var(--text); }
 /* Edit border: a row like the others; pressed (the border editor on) the action blue. */
 .cad-workspace button.cad-edit-border:not(:disabled) { border-color:transparent; color:var(--text); }
 .cad-workspace button.cad-edit-border[aria-pressed="true"] { border-color:transparent; background:var(--accent); color:#fff; }
@@ -527,17 +598,25 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .cad-tools input:checked + span .cad-tool-no { border-color:var(--accent); background:var(--accent); color:#fff; }
 .cad-view-tools:has(.cad-edit-border[aria-pressed="true"]) .cad-tools input:checked + span .cad-tool-no { border-color:var(--separator); background:var(--surface); color:var(--text-2); }
 .cad-tool-optional { margin-left:5px; color:var(--text-2); font-size:11px; line-height:1; font-weight:400; }
+/* Base edge's row names the edge the design uses, "· Side 0" (main.js syncCustomizeHint; UI review 2026-12-14, 4.4), as
+   small and grey as Optional; not a box of its own (.cad-tools span). */
+.cad-tools .cad-tool-edge { display:inline; min-width:0; min-height:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--text-2); font-size:11px; line-height:1; font-weight:400; white-space:nowrap; }
+.cad-tools .cad-tool-edge[hidden] { display:none; }
 .cad-edit-border[aria-pressed="true"] .cad-tool-optional { display:none; }
 
-.cad-views { gap:2px; padding:4px; border-radius:19px; }
-.cad-workspace .cad-views button { min-height:30px; padding:0 10px; border:1px solid transparent; border-radius:var(--r-pill); background:transparent; color:var(--text);
+/* The fold buttons of a narrow screen (styles.css .cad-fold): material pills as the camera's, the open one tinted. */
+.cad-workspace .cad-fold { border:0; border-radius:var(--r-pill); background:var(--material); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+  box-shadow:0 0 0 1px var(--hairline), var(--shadow-float); color:var(--text); font-size:13px; font-weight:500; }
+.cad-workspace .cad-fold[aria-expanded="true"] { background:var(--accent-tint); color:var(--link); }
+.cad-views { gap:2px; padding:4px; border-radius:var(--r-md); }
+.cad-workspace .cad-views button { min-height:28px; padding:0 10px; border:1px solid transparent; border-radius:var(--r-sm); background:transparent; color:var(--text);
   font-size:13px; font-weight:500; box-shadow:none; }
 .cad-workspace .cad-views button:hover:not(:disabled) { background-image:linear-gradient(var(--fill),var(--fill)); }
 .cad-workspace .cad-views button:active:not(:disabled) { background-image:linear-gradient(var(--fill-press),var(--fill-press)); }
 
 /* The status: a dot of its state before the text (in ::before, out of textContent); a warning and an error on their
    solid tints. */
-.cad-status { padding:6px 12px 6px 10px; border-left:0; border-radius:16px; color:var(--text); font-size:12px; line-height:1.4; font-weight:500; }
+.cad-status { padding:6px 12px 6px 10px; border-left:0; border-radius:var(--r-md); color:var(--text); font-size:12px; line-height:1.4; font-weight:500; }
 .cad-status::before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:var(--text-3); vertical-align:.04em; }
 .cad-status.is-loaded { background:var(--material); font-weight:600; }
 .cad-status.is-loaded::before { background:var(--ok); }
@@ -609,7 +688,7 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .cad-customize .cad-more > .cad-grid + .hint { margin-top:10px; }
 /* The proposals: the table's radios the action blue; the chosen proposal's card an inset group. */
 .cad-table input[type="radio"] { accent-color:var(--accent); }
-.cad-card { padding:10px 12px; border-color:transparent; border-radius:10px; background:var(--inset); }
+.cad-card { padding:10px 12px; border-color:transparent; border-radius:var(--r-md); background:var(--inset); }
 .cad-card .cad-subhead { color:var(--text); font-size:13px; font-weight:600; }
 .cad-card .cad-more { margin-bottom:0; }
 .cad-card .cad-facts { font-size:12px; line-height:1.4; }
@@ -628,11 +707,16 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .cad-verify-line { font-size:13px; line-height:1.38; font-weight:600; }
 .cad-error { font-size:13px; font-weight:600; }
 .cad-download-actions { gap:6px; }
-.cad-workspace .cad-download-actions button { min-height:28px; padding:0 11px; font-size:12px; }
+.cad-workspace .cad-download-actions button { min-height:36px; padding:0 11px; font-size:12px; }
 
 /* Diagnostics: a small fold at the card's foot, 12 px, in the card's gutter. */
 .cad-diagnostics { padding:10px 20px 14px; color:var(--text-2); font-size:12px; }
 .cad-diagnostics summary { font-weight:500; }
+/* Two disclosure looks (the UI review of 2026-12-14): a section's row (Advanced Customization, Design checks: the text
+   colour, 17 px, the grey arrow) and the small inline one, link-blue text with its arrow; Diagnostics the inline one
+   (it was a sixth look, grey). */
+.cad-diagnostics > summary { color:var(--link); }
+.cad-diagnostics > summary::before { background-color:currentColor; }
 .cad-diagnostics .cad-row label { color:var(--text-2); font-size:12px; font-weight:500; }
 .cad-diagnostics input { min-height:28px; padding-top:4px; padding-bottom:4px; font-size:13px; }
 .cad-state { font-family:var(--font-mono); font-size:11px; }
@@ -688,10 +772,14 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 /* The stacked view: its height, its 3D and its overlays styles.css's; the neutral gradient (no keys, notes or caption
    with it since 2026-11-06). */
 .stacked-canvas { background-image:linear-gradient(155deg,#f5f5f7,#e8e8ed); }
+:where(:root[data-theme="dark"]) .stacked-canvas { background-image:radial-gradient(120% 80% at 50% 35%,#45454b 0%,#2c2c30 60%,#222225 100%); }
 /* Its last row rounded as the card's foot, as the boards' previews (the verification of 2026-11-06: the gradient's
    square corners stood out of the card's rounded foot, most in dark): the radius here, the card's less its edge; which
    corners by the layout, styles.css's (its stack-card container). */
 .stacked-review { --stack-foot:calc(var(--r-lg) - 1px); }
+/* One gap between the result cards (the UI review of 2026-12-14, section 8: they stood 20, 18, 18 and 20 px apart):
+   20 px, the workbench's own, above the stacked card and the design checks too (styles.css gives them 18). */
+.stacked-review,.drc-panel { margin-top:20px; }
 /* The figures' controls in their frames (the user's request of 2026-11-06; styles.css places them, top left, Reset view
    top right): frosted chips as the 3D view's material pills (its blur, a hairline ring, the floating shadow), so they
    read over a drawing turned or zoomed under them, in the light palette wherever they sit (the lightboxes' list above):
@@ -743,8 +831,27 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .order-board dt { color:var(--text-2); }
 .order-board dd { margin:0; color:var(--text); font-variant-numeric:tabular-nums; }
 #readingBoard > * { white-space:nowrap; }
+/* The reading board follows the last build and goes stale with its downloads; under it each tail's socket (UI review
+   2026-12-14, 3.7). */
+#readingBoard.is-stale,.board-sockets.is-stale,#readingBoard.is-stale a { color:var(--disabled-text); }
+#readingBoard.is-stale a { pointer-events:none; }
+.board-sockets { display:block; color:var(--text-2); font-size:12px; line-height:16px; }
+.board-sockets:empty { display:none; }
 .order-board a { color:var(--link); }
 .order-board + .manufacturing-note { border-top:0; padding-top:4px; }
+/* Order settings (UI review 2026-12-14): the values on one line, the Copy button at the row's end. */
+.order-board .order-settings { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:6px 12px; }
+#orderSettings > span { white-space:nowrap; }
+.order-upload { flex:1 0 100%; margin-top:-4px; color:var(--text-2); font-size:12px; line-height:16px; }
+.order-copy { flex:none; min-height:36px; margin-left:auto; padding:0 12px; border:0; border-radius:980px; background:var(--fill); color:var(--text);
+  font-family:inherit; font-size:12px; font-weight:600; line-height:28px; cursor:pointer; }
+.order-copy:hover { background:var(--fill-hover); }
+.order-copy:active { background:var(--fill-press); }
+.order-copy:disabled { display:none; }
+/* The row's other language (中文 / English; UI review 2026-12-14, D11): a quiet text button after Copy. */
+.order-lang { flex:none; min-height:36px; padding:0 4px; border:0; background:none; color:var(--link); font-family:inherit; font-size:12px; font-weight:500; cursor:pointer; }
+.order-lang:hover { text-decoration:underline; }
+.order-lang:focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--r-xs); }
 .order-note h3 { margin:12px 0 4px; color:var(--text); font-size:13px; font-weight:600; }
 .order-note ul { color:var(--text); font-size:13px; line-height:1.45; }
 .order-note .order-why { color:var(--text-2); font-size:12px; line-height:1.4; }
@@ -776,7 +883,7 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 .two-col > .field > .field-message { margin-top:5px; }
 .field-head { gap:2px 8px; }
 .field label { color:var(--text); font-size:13px; font-weight:500; }
-.field-range { color:var(--text-2); font-size:11px; font-weight:500; font-variant-numeric:tabular-nums; }
+.field-range { color:var(--text-2); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
 .controls input,.controls select { font-size:15px; }
 .controls input[type="number"] { font-variant-numeric:tabular-nums; }
 .field-message { gap:2px; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
@@ -785,6 +892,8 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
 
 /* The masked field's note (app.js, from Gen by Surface): section 8's warning tint (an error's when the server finds
    the mask unroutable), the text colour, its issues 12 px, its button section 5's grey pill. */
+.to-downloads { margin:6px auto 12px; min-height:36px; color:var(--link); font-size:13px; font-weight:500; }
+@media (min-width:981px) { body[data-mode="rect"] .workbench { border-left-color:var(--hairline); } }
 .controls .mask-note { margin:0 0 16px; padding:10px 12px; border-radius:var(--r-md); color:var(--text); font-size:13px; line-height:1.4; }
 .mask-issues { font-size:12px; line-height:1.4; }
 .mask-issues code { font-family:var(--font-mono); font-size:11px; }
@@ -883,12 +992,12 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
   /* The 3D view's pills compact (their places as above): the tools' rows 32 px and as wide as their longest label,
      the camera in two rows beside them, so the part shows between and under them.  The click tools' numbers 14 px and
      "Optional" 10 px (2026-11-17): the menu about 17 px wider for them, the camera's buttons 2 px narrower a side for it. */
-  .cad-view-tools { padding:4px; border-radius:12px; }
+  .cad-view-tools { padding:4px; border-radius:var(--r-md); }
   .cad-tools span,.cad-workspace .cad-view-tools button { min-width:0; min-height:32px; padding:6px 10px; font-size:12px; line-height:18px; }
   .cad-tools label > span { gap:4px; padding-left:8px; }
   .cad-tools .cad-tool-no { --size:14px; font-size:9px; }
-  .cad-tool-optional { margin-left:4px; font-size:10px; }
-  .cad-views { max-width:calc(100% - 172px); padding:3px; border-radius:17px; }
+  .cad-tool-optional { margin-left:4px; font-size:10px; } .cad-tools .cad-tool-edge { font-size:10px; }
+  .cad-views { max-width:calc(100% - 172px); padding:3px; border-radius:var(--r-md); }
   .cad-workspace .cad-views button { min-height:28px; padding:0 6px; font-size:12px; }
   .cad-workspace > header { padding:14px 16px 12px; } .cad-filebar { padding:10px 16px; } .cad-help { padding:8px 16px; } .cad-quick { padding:12px 16px; }
   .cad-customize > summary { padding:14px 16px; } .cad-customize > :not(summary) { margin-left:8px; margin-right:8px; }
@@ -911,12 +1020,13 @@ body[data-mode="cad"] .flow-guide { background:var(--bg); border-right-color:var
   .workbench.is-stale .canvas-wrap,.workbench.is-stale .stacked-canvas,.workbench.is-stale .drc-grid { transition:none; }
 }
 
-/* The dark shell: out of date (the form changed), the previews and the stacked view stay lightboxes: styles.css's fade
-   (half opacity, greyed) would leave them a grey slab over the dark card, so they are opaque here and paled by the
-   filter instead (contrast 1/3 then brightness 1.5 maps each channel to half way to white, as the half opacity does
-   over the light card).  This re-values styles.css's own stale opacity and filter there, adding none.  (The legends'
-   swatches it ringed lighter went with the board cards' legends on 2026-11-06.) */
-:where(:root[data-theme="dark"]) .workbench.is-stale .canvas-wrap,:where(:root[data-theme="dark"]) .workbench.is-stale .stacked-canvas { opacity:1; filter:grayscale(.7) contrast(.3333) brightness(1.5); }
+/* The dark shell: out of date (the form changed), the previews stay lightboxes: styles.css's fade (half opacity,
+   greyed) would leave them a grey slab over the dark card, so they are opaque here and paled by the filter instead
+   (contrast 1/3 then brightness 1.5 maps each channel to half way to white, as the half opacity does over the light
+   card).  This re-values styles.css's own stale opacity and filter there, adding none.  (The legends' swatches it
+   ringed lighter went with the board cards' legends on 2026-11-06.)  The stacked view, a dark stage since 2026-12-14,
+   keeps styles.css's fade: over the dark card it dims as the light one does over the light card. */
+:where(:root[data-theme="dark"]) .workbench.is-stale .canvas-wrap { opacity:1; filter:grayscale(.7) contrast(.3333) brightness(1.5); }
 
 /* More contrast: the cards edged in the control border (here, after the cards' hairline; a failing board's red is the
    more specific). */

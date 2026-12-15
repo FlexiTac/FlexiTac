@@ -19,7 +19,7 @@
 // (no border; its sides and arc exits); once edited it is sent as "border" with its edges as the exits.
 
 import {parseStl} from "./stl.js";
-import {MAX_SURFACE_BYTES, surfaceRequest} from "./api.js";
+import {MAX_SURFACE_BYTES, plainError, surfaceRequest} from "./api.js";
 import * as B from "./border.js";
 import * as D from "./drape.js";
 
@@ -108,21 +108,33 @@ const cad = {
   // ops: the selection operations; opsHistory: the ops before each change of them (Undo goes back one).
   ops: [], opsHistory: [], selection: null, selectionError: null, runs: [],
   side: "auto",
+  // What the part's own address means without more (canonical JSON): the face its sensor is built on (none for a sample
+  // or the user's file) and that face's base edge; the address carries face= and edge= only for what differs (syncAddress).
+  impliedOps: "[]", impliedSide: '"auto"',
   // The border of the selection (newBorder) or null; editing: the Edit border mode; hover: the edge under the
   // pointer with the Base edge tool (or a hovered list row).
   border: null, editing: false, hover: null,
+  // The hint under the pointer (hintAt): the facets a click would take, tinted faintly on the part; null for none.
+  hint: null,
   fit: null, chosen: null, preview: null, fitRequest: null,
   // The fit's refusal of a curved selection beyond the strain limit (E_SURFACE_NOT_DEVELOPABLE: its stretch and the
   // patch that fits round its click, shrinkState), until the next selection or fit.
   fitRefusal: null,
-  map: null, mapError: null, lastResult: null, pendingBuild: null,
+  map: null, mapError: null, mapAsked: null, lastResult: null, pendingBuild: null,
   formLimits: null, limitsSync: null,
-  stale: false, busy: new Map(), controllers: new Map(), error: null, retries: 0,
+  stale: false, designStale: false, busy: new Map(), controllers: new Map(), error: null, retries: 0,
   seq: {load: 0, inspect: 0, select: 0, fit: 0, preview: 0, map: 0},
   // The model being read or inspected (its name: the veil over the view) and the last status (setStatus).
   loading: null, status: {kind: "neutral", message: ""},
   // Generate sensor (oneStep, under the view) at work.
   stepRunning: false,
+  // The model whose sensor the user asked Generate sensor for (the status pill then reports its phases and result) and
+  // the phase shown with its start (renderStatus, its timer).
+  asked: null, phase: null, phaseTimer: null,
+  // The inputs of the last fit refused for them (fitRepeats: Generate sensor off until they change).
+  fitFailed: null,
+  // The Gerber ZIPs saved, by build id (onExported; the guide's step 3).
+  exported: new Map(),
   // The sensor on the part (section 7b): its view (onpart.js, made once) and its loading, the state shown and its note,
   // the map and look drawn and those being drawn, the serial of the last draw, its numbers for #cadState, the mode
   // (exploded or assembled).
@@ -156,34 +168,63 @@ const radioValue = name => document.querySelector(`input[name="${name}"]:checked
 const aborted = error => error?.code === "E_CLIENT_ABORTED";
 const isPoint = side => Boolean(side) && typeof side === "object" && Array.isArray(side.point_xyz);
 
-function setStatus(kind, message) {
+function setStatus(kind, message, {say = false} = {}) {
   // CAD mode's status, at the 3D view's bottom right (the user's request of 2026-10-31): a warning, an error or the work
   // under way in full; after a success only the model loaded ("name loaded"), the success's own report being in its
-  // step (its full text on hover).
-  cad.status = {kind, message};
+  // step (its full text on hover).  Since the UI review of 2026-12-14 (4.1): a save says so (say), the user's own build
+  // says its phase and seconds while it runs and its result after, a sensor no longer the inputs' own "Settings changed".
+  cad.status = {kind, message, say};
   renderStatus();
+}
+function statusPhase() {
+  // The phase of a build the user asked for on this model (Generate sensor, or Advanced Customization's Fit and Generate
+  // after it), with its seconds: null when none runs.
+  const working = cad.stepRunning || Boolean(cad.pendingBuild) || cad.busy.has("fit") || cad.busy.has("map");
+  if (!working || !cad.mesh || cad.asked !== cad.mesh) { cad.phase = null; return null; }
+  const name = cad.busy.has("map") ? "Checking on the part…" : cad.pendingBuild ? "Building the boards…"
+    : cad.busy.has("fit") || !cad.phase ? "Fitting the sensor…" : cad.phase.name;
+  if (cad.phase?.name !== name) cad.phase = {name, since: performance.now()};
+  const seconds = Math.floor((performance.now() - cad.phase.since) / 1000);
+  return seconds >= 1 ? `${name} ${seconds} s` : name;
 }
 function renderStatus() {
   const node = $("cadStatus"); const {kind, message} = cad.status;
   const loaded = cad.inspect && cad.fileName ? `${cad.fileName} loaded` : "";
+  const phase = (kind === "neutral" || kind === "ok") && !message.startsWith("The server is busy") ? statusPhase() : null;
+  if (phase && !cad.phaseTimer) cad.phaseTimer = setInterval(renderStatus, 1000);
+  if (!phase && cad.phaseTimer) { clearInterval(cad.phaseTimer); cad.phaseTimer = null; }
+  // The result of the build the user asked for, while it is the inputs' own; a built sensor that no longer is.
+  const result = cad.asked === cad.mesh && cad.map?.ok && sensorCurrent()
+    ? `${cad.map.taxel_count ?? cad.map.taxels.length} taxels · all ${cad.map.verification.length} checks pass` : "";
+  const stale = cad.map && cad.selection && !sensorCurrent() ? "Settings changed" : "";
   // While a model loads its veil says so: the status then only shows what went wrong.
-  const shown = kind === "ok" ? loaded : cad.loading && kind === "neutral" ? "" : message;
+  const shown = phase || (kind === "ok" ? (cad.status.say ? message : result || stale || loaded) : cad.loading && kind === "neutral" ? "" : message);
   node.className = `cad-status is-${kind === "ok" ? "loaded" : kind}`;
   node.textContent = shown;
   node.title = kind === "ok" ? message : "";
   node.hidden = !shown;
 }
+// The static site's engine (web/backend.js: Pyodide in a Web Worker) still loading: what the veil says meanwhile, as
+// Rectangular's status says it (the review of 2026-12-14, 3.10: the model's name stood there while the 7 MB loaded).
+const ENGINE_LOADING = "Loading the generator into this browser (about 7 MB the first time; nothing is uploaded)…";
+let engineLoading = window.apiBackend?.mode === "browser";
+window.apiBackend?.ready?.then(() => { engineLoading = false; if (cad.loading) setLoading(cad.loading); });
+function loadingText() {
+  return engineLoading ? ENGINE_LOADING : `Loading ${cad.loading}…`;
+}
 function setLoading(name) {
   // The veil over the 3D view while a model is read and inspected (fetched first for the default part).
   cad.loading = name || null;
   $("cadLoading").hidden = !cad.loading;
-  $("cadLoadingText").textContent = cad.loading ? `Loading ${cad.loading}…` : "";
+  $("cadLoadingText").textContent = cad.loading ? loadingText() : "";
   if (cad.loading && !cad.viewerError) $("cadDrop").hidden = true;  // the drop zone, unless it says WebGL is off
   renderStatus();
 }
-function fail(error, prefix) {
+function fail(error, prefix, plain = true) {
   cad.error = error?.code || "E_CLIENT";
-  setStatus("error", `${prefix}: ${describe(error)}`);
+  const options = cad.fitOptions;
+  const said = plain && plainError(error, {pitch: options?.objective === "fixed_pitch" ? options.pitch_mm : null});
+  setStatus("error", said || `${prefix}: ${describe(error)}`);
   renderState();
 }
 function header(extra = {}) {
@@ -242,6 +283,11 @@ function askApp(type, detail) {
 
 function renderState() {
   syncOnPart();
+  syncDesignStale();
+  renderStatus();
+  syncCustomizeHint();
+  syncTitle();
+  syncAddress();
   const mesh = cad.inspect?.mesh;
   const proposal = chosenProposal();
   const verification = cad.map?.verification || [];
@@ -308,11 +354,16 @@ function renderState() {
     map_error: cad.mapError?.code ?? null,
     on_part: onPartState(),
     stale: cad.stale,
+    design_stale: cad.designStale,
     downloads: downloadsReady(),
     placement_build_id: placementDocument()?.build_id ?? null,
     busy: [...cad.busy.keys()].sort(),
     retries: cad.retries,
     error: cad.error,
+    // The hint under the pointer: how many facets are tinted (0: none).
+    hint: cad.hint ? cad.hint.list.length : 0,
+    // The user's own file's build that leaving the page would lose (asked once, onBeforeUnload), or null.
+    unsaved_build: unsavedBuild(),
     // The server's candidate surfaces (seed facets, best first; diagnostics pickSurface) and the guide's steps.
     candidates: Object.fromEntries(["flat", "surface", "smooth"].map(kind => [kind, (cad.inspect?.candidates?.[kind] || []).map(item => item.seed_facet)])),
     guide: renderGuide(),
@@ -337,17 +388,64 @@ function sensorCurrent() {
   const proposal = chosenProposal();
   return Boolean(proposal && cad.fit && !fitStale() && cad.lastResult?.manifest?.build_id === proposal.build_id && cad.map?.build_id === proposal.build_id);
 }
+// The UI review of 2026-12-14 (4.2): in Gen by Surface a shown build whose face, base edge, border, settings or chosen
+// proposal are no longer the inputs' is stale: app.js disables every button of the Downloads card and says why in one
+// line, until Generate sensor builds the inputs again.
+const STALE_DOWNLOADS = "Settings changed: press Generate sensor to update the files.";
+function designStale() {
+  if (cad.mode !== "cad" || !cad.lastResult) return false;
+  // The shown build is the chosen proposal's, or mapped with it (an edit of its tails in the form: a build of its own).
+  const proposal = chosenProposal(); const built = cad.lastResult.manifest?.build_id;
+  return !(proposal && cad.fit && !fitStale() && (built === proposal.build_id || (built && cad.map?.build_id === built)));
+}
+function syncDesignStale() {
+  const stale = designStale();
+  if (stale === cad.designStale) return;
+  cad.designStale = stale;
+  document.dispatchEvent(new CustomEvent("fpc:design-stale", {detail: {stale, text: STALE_DOWNLOADS}}));
+  // The build's taxels on the part turn grey meanwhile, as for Rectangular's form change (onStaleChange).
+  if (cad.viewer && cad.map) cad.viewer.setOverlayStale(cad.stale || stale);
+  $("cadVerify").classList.toggle("is-stale", cad.stale || stale);
+  renderDownloads();
+}
 function renderQuick() {
   // Generate sensor, alone under the view (the user's request of 2026-11-02): enabled when there is something to
   // generate; its title says what the sensor on the part is, or what to do next, under way or wrong.
   const [kind, text] = quickText();
   const button = $("cadQuickGenerate");
-  button.disabled = kind === "busy" || !cad.selection || Boolean(cad.selectionError) || cad.editing || sensorCurrent();
+  const off = kind === "busy" || !cad.selection || Boolean(cad.selectionError) || cad.editing || sensorCurrent() || fitRepeats();
+  // Off while it holds the focus (pressed, at work, built): aria-disabled, so the focus stays on it (UI review 2026-12-14,
+  // 4.1; disabled, it fell to the page's top); disabled once the focus is elsewhere (its blur renders again).  Off, it
+  // is described by why (#cadQuickWhy, hidden, outside the row).
+  const hold = off && document.activeElement === button;
+  button.disabled = off && !hold;
+  if (off) button.setAttribute("aria-disabled", "true"); else button.removeAttribute("aria-disabled");
   button.title = text;
+  let why = $("cadQuickWhy");
+  if (!why) { why = el("span", {id: "cadQuickWhy", hidden: true}); document.body.append(why); }
+  why.textContent = off ? text : "";
+  if (off) button.setAttribute("aria-describedby", "cadQuickWhy"); else button.removeAttribute("aria-describedby");
+  // At work on the sensor the user asked for: its own look (blue, a ring turning), not the off one.
+  const running = Boolean(cad.mesh && cad.asked === cad.mesh && (cad.stepRunning || cad.pendingBuild || cad.busy.has("fit") || cad.busy.has("map")));
+  button.classList.toggle("is-running", running);
+  if (running) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+  // Over the strain limit the blue is Shrink to fit's, Generate sensor the grey one beside it (UI review 2026-12-14, 4.3).
+  $("cadQuick").classList.toggle("is-shrink", Boolean(shrinkState()));
   renderShrink();
   renderTierNote();
   renderFlatEmpty();
-  return {kind, text, generate: !button.disabled};
+  return {kind, text, generate: !off};
+}
+function fitInputs(options, border = borderPayload()) {
+  // What a fit is asked for (the selection, the options, the border and the base edge): the same ones are refused the same.
+  return JSON.stringify([cad.ops, options, border, basePayload(border)]);
+}
+function fitRepeats() {
+  // The last fit was refused for these very inputs (no fit, the border refused, over the strain limit): Generate sensor
+  // would only repeat it, so it is off until the face or a setting changes (UI review 2026-12-14, 4.3).
+  if (!cad.fitFailed) return false;
+  const {options, invalid} = readOptions();
+  return !invalid.length && cad.fitFailed.mesh === cad.mesh && fitInputs(options) === cad.fitFailed.inputs;
 }
 function renderFlatEmpty() {
   // The map's window when it has no proposal to draw: blank, saying why (it keeps its place and size meanwhile).
@@ -363,7 +461,7 @@ function flatEmpty() {
   renderFlatEmpty();
 }
 function quickText() {
-  if (cad.loading) return ["busy", `Loading ${cad.loading}…`];
+  if (cad.loading) return ["busy", loadingText()];
   if (!cad.inspect) return ["idle", "Choose or drag your gripper's STL, click the face the sensor goes on, then Generate sensor."];
   const proposal = chosenProposal();
   const working = cad.busy.size > 0 || Boolean(cad.pendingBuild) || cad.stepRunning || cad.defaultBuild === "running";
@@ -371,8 +469,8 @@ function quickText() {
   if (sensorCurrent() && cad.map?.ok && downloadsReady()) {
     const m = proposal.metrics; const passed = cad.map.verification.length;
     const positions = m.positions ?? m.rows * m.columns;
-    const size = positions === m.taxels ? `${m.rows} × ${m.columns} = ${m.taxels} taxels` : `${m.taxels} taxels in a ${m.rows} × ${m.columns} field`;
-    return ["ok", `${size} · ${fmt(proposal.design.matrix.pitch_x_mm, 1)} mm pitch · all ${passed} checks pass on the part.`];
+    const size = positions === m.taxels ? `${m.taxels} taxels · ${m.rows} × ${m.columns}` : `${m.taxels} taxels in a ${m.rows} × ${m.columns} field`;
+    return ["ok", `${size} · ${trim(proposal.design.matrix.pitch_x_mm)} mm pitch · all ${passed} checks pass on the part.`];
   }
   if (!cad.selection) return ["idle", "Click the face the sensor goes on, then Generate sensor."];
   const over = shrinkState();
@@ -386,11 +484,12 @@ function quickText() {
 async function oneStep() {
   // Generate sensor: the inputs as they are fitted when the fit is missing or stale (its proposal #1 chosen), the chosen
   // proposal generated and mapped onto the part.
-  if (!cad.selection || cad.selectionError || cad.stepRunning || cad.editing) return;
+  if (!cad.selection || cad.selectionError || cad.stepRunning || cad.editing || $("cadQuickGenerate").getAttribute("aria-disabled") === "true") return;
   cad.stepRunning = true;
+  cad.asked = cad.mesh;  // the status pill reports this build's phases and result (renderStatus)
   renderState();
   try {
-    if (!cad.fit || fitStale() || !chosenProposal()) await runFit();
+    if (!cad.fit || fitStale() || !chosenProposal()) await runFit({reveal: true});
     const proposal = chosenProposal();
     if (!proposal || sensorCurrent()) return;
     await whenIdle("preview");
@@ -407,8 +506,8 @@ function autoSelect(seed, preset = "flat") {
 }
 function helpText() {
   return quickMode()
-    ? "Drag: rotate · right-drag or arrow keys: pan · wheel: zoom · click the face the sensor goes on."
-    : "Drag: rotate · right-drag or arrow keys: pan · wheel: zoom · click a surface to select it, click it again to deselect it.";
+    ? "Drag: rotate · right-drag or arrow keys: pan · Ctrl or ⌘ + wheel: zoom · click the face the sensor goes on."
+    : "Drag: rotate · right-drag or arrow keys: pan · Ctrl or ⌘ + wheel: zoom · click a surface to select it, click it again to deselect it.";
 }
 function onCustomizeToggle() {
   defaultHelp = helpText();
@@ -420,13 +519,26 @@ function onCustomizeToggle() {
 function renderGuide() {
   // The order of work (gen.html #cadGuide, the page's left column in Gen by Surface): each step done, the first one
   // not done next (markGuideHere marks the one in view).
-  // Three steps since 2026-11-02: a model in, the sensor on it (built, mapped and checked), the Gerbers out.
-  const done = [Boolean(cad.inspect), Boolean(cad.map?.ok && downloadsReady()), false];
+  // Three steps since 2026-11-02: a face chosen on a model, the sensor on it (built, mapped and checked, and still the
+  // inputs' own: a setting, the face or the base edge changed makes it next again), the Gerbers out.  A finished step
+  // shows a tick and one line of fact in place of its instruction (UI review 2026-12-14, 4.1).
+  const face = Boolean(cad.inspect && cad.selection && !cad.selectionError);
+  const built = Boolean(face && sensorCurrent() && cad.map?.ok && downloadsReady());
+  const saved = built ? cad.exported.get(cad.map.build_id) : null;
+  const done = [face, built, Boolean(saved?.has("top-gerber") && saved.has("bottom-gerber"))];
   const next = done.indexOf(false);
+  const proposal = built ? chosenProposal() : null;
+  const facts = [face ? `${cad.fileName} · face ${Math.round(cad.selection.area_mm2).toLocaleString("en-US")} mm²` : "",
+    proposal ? `${proposal.metrics.taxels} taxels · ${trim(proposal.design.matrix.pitch_x_mm)} mm pitch` : "", ""];
   document.querySelectorAll("#cadGuide .flow-step").forEach((step, index) => {
     step.classList.toggle("is-done", done[index]);
     step.classList.toggle("is-next", index === next);
     if (index === next) step.setAttribute("aria-current", "step"); else step.removeAttribute("aria-current");
+    const text = step.querySelector(".flow-text");
+    let fact = text?.querySelector(".flow-fact");
+    if (text && !fact) { fact = el("span", {className: "flow-fact"}); text.append(fact); }
+    if (fact) fact.textContent = done[index] ? facts[index] : "";
+    step.classList.toggle("has-fact", Boolean(fact?.textContent));
   });
   // Step 2's own steps under Advanced Customization: Fit (proposals for the inputs as they are), Generate (the chosen one
   // built and mapped).
@@ -508,6 +620,12 @@ function syncResults() {
   document.body.classList.toggle("cad-no-build", cad.mode === "cad" && !shown);
 }
 
+// The mode an address names: #rect Rectangular, #cad or none Gen by Surface; any other hash (a design check's anchor,
+// #maskNote) names none and keeps the mode (the review of 2026-12-14, 3.3).
+function hashMode() {
+  return location.hash === "#rect" ? "rect" : !location.hash || location.hash === "#cad" ? "cad" : null;
+}
+
 function setMode(mode, {fromHash = false} = {}) {
   cad.mode = mode === "cad" ? "cad" : "rect";
   document.body.dataset.mode = cad.mode;
@@ -525,8 +643,10 @@ function setMode(mode, {fromHash = false} = {}) {
     loadDefaultPart();
     if (!cad.limitsSync) syncFitLimits();
     // A build generated in the other mode is mapped now (or reported as a mismatch); not one before this part's first
-    // Generate (cad.newPart, onResult).
-    if (!cad.newPart && chosenProposal() && cad.lastResult?.ok && cad.lastResult.manifest.build_id !== cad.map?.build_id) mapBuild(cad.lastResult);
+    // Generate (cad.newPart, onResult), and not the one "fpc:mode" has just put back and onResult is mapping (app.js
+    // restoreDesign: a second request for it met the server still at the first, a 503 and a wait of a second).
+    const mapping = cad.busy.has("map") && cad.mapAsked === cad.lastResult?.manifest?.build_id;
+    if (!cad.newPart && chosenProposal() && cad.lastResult?.ok && !mapping && cad.lastResult.manifest.build_id !== cad.map?.build_id) mapBuild(cad.lastResult);
   }
   renderState();
 }
@@ -586,6 +706,156 @@ function syncFitLimits() {
 
 // -- 1. file ----------------------------------------------------------------------
 
+// The design in the address (UI review 2026-12-14, 4.6 and D13: a reload, Back or a trip to the Library lost the design,
+// and there was nothing to send to a labmate).  For a part the page can fetch again (the default part, a Library
+// sensor's ?part, a sample's ?sample) what the visitor chose is kept in the address beside it:
+//   face=<seed facet>[.<preset>]   the face, as a click grows it (flat unless named); several joined by "~", "-" before
+//                                  one taken away;
+//   edge=<side> | p<x>_<y>_<z>     the base edge when it is not Auto (a side's number, or the picked point in mm);
+//   set=<option>:<value>,...       each Resolution option that is not the page's default (a Library sensor's own are
+//                                  its address's).
+// Opened from such an address the page shows that face selected with those options and builds NOTHING: Generate sensor
+// does (so a plain ?sample still selects nothing, the user's decision of 2026-11-06; an address that carries a face
+// shows it, D13).  Not kept: an edited border, custom selection angles (then no face is written), and the user's own
+// file, which cannot be in an address.
+const SAVED = (() => {
+  const params = new URLSearchParams(location.search);
+  return {face: params.get("face") || "", edge: params.get("edge") || "", set: params.get("set") || ""};
+})();
+const SAVED_KEYS = ["face", "edge", "set"];
+const SAVED_PRESETS = ["flat", "surface", "smooth", "stretch"];
+// The page's own part is in and what its address saved is put back: from then on the address follows the visitor.
+let addressReady = false;
+function faceText(ops) {
+  // The selection as face= writes it; null when an operation cannot be written (custom angles, a disk).
+  const parts = [];
+  for (const op of ops) {
+    const mode = op.mode ?? "add";
+    if (op.op !== "grow" || !Number.isInteger(op.seed_facet) || !SAVED_PRESETS.includes(op.preset) || !["add", "subtract"].includes(mode)) return null;
+    parts.push(`${mode === "subtract" ? "-" : ""}${op.seed_facet}${op.preset === "flat" ? "" : `.${op.preset}`}`);
+  }
+  return parts.join("~");
+}
+function faceOps(text) {
+  // face= read back as the operations a click sends (growOp: the Surface preset with the strain limit in effect).
+  const ops = [];
+  for (const part of text.split("~")) {
+    const match = /^(-?)(\d+)(?:\.(flat|surface|smooth|stretch))?$/.exec(part);
+    if (!match) return null;
+    const mode = match[1] ? "subtract" : "add"; const seed = Number(match[2]); const preset = match[3] || "flat";
+    ops.push(preset === "stretch" ? {op: "grow", mode, seed_facet: seed, preset, stretch_budget: curvedLimit()} : growOp(seed, mode, preset));
+  }
+  return ops.length ? ops : null;
+}
+function edgeText() {
+  return Number.isInteger(cad.side) ? String(cad.side) : isPoint(cad.side) ? `p${cad.side.point_xyz.join("_")}` : "";
+}
+function setText() {
+  // The Resolution options that are not the address's own: the page's defaults, a Library sensor's the ones it set.
+  const pairs = [];
+  for (const control of $("cadConfig").querySelectorAll("[data-option]")) {
+    const own = cad.entry?.options?.[control.id] ?? controlDefault(control);
+    const value = control.value.trim();
+    if (control.disabled || value === "" || !/^[\w.+-]+$/.test(value)) continue;
+    if (control.tagName === "SELECT" ? value !== own : Number(value) !== Number(own)) pairs.push(`${control.dataset.option}:${value}`);
+  }
+  return pairs.join(",");
+}
+function applySet(text) {
+  // set= on the Resolution controls (the selects first: the objective enables its own fields), as if typed.
+  const pairs = text.split(",").map(pair => [pair.slice(0, Math.max(0, pair.indexOf(":"))), pair.slice(pair.indexOf(":") + 1)]).filter(([name]) => name);
+  const changed = [];
+  for (const selects of [true, false]) {
+    for (const [name, value] of pairs) {
+      const control = $("cadConfig").querySelector(`[data-option="${CSS.escape(name)}"]`);
+      if (!control || (control.tagName === "SELECT") !== selects) continue;
+      if (selects ? ![...control.options].some(option => option.value === value) : value.trim() === "" || !Number.isFinite(Number(value))) continue;
+      control.value = value;
+      changed.push(control);
+    }
+    if (selects) { syncObjective(); syncContainment(); }
+  }
+  changed.forEach(control => control.dispatchEvent(new Event("change", {bubbles: true})));
+  return changed.length;
+}
+function syncAddress() {
+  // The address follows the visitor (replaceState: no history entry): face, edge and set beside ?part / ?sample for a
+  // part the page can fetch again, none of them for the user's own file; every other parameter and the hash as written.
+  if (!addressReady || cad.mode !== "cad" || cad.loading) return;
+  const kept = Boolean(cad.defaultFile && cad.mesh);
+  const next = {
+    face: kept && cad.ops.length && canonical(cad.ops) !== cad.impliedOps ? faceText(cad.ops) || "" : "",
+    edge: kept && cad.selection && canonical(cad.side) !== cad.impliedSide ? edgeText() : "",
+    set: kept ? setText() : "",
+  };
+  const pairs = location.search.slice(1).split("&").filter(pair => pair !== "" && !SAVED_KEYS.includes(pair.split("=")[0]));
+  for (const key of SAVED_KEYS) if (next[key]) pairs.push(`${key}=${next[key]}`);
+  const search = pairs.length ? `?${pairs.join("&")}` : "";
+  if (search !== location.search) history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`);
+}
+// The user's own file cannot be kept in an address: leaving the page with its sensor built and its two Gerber ZIPs not
+// both saved asks once for that build (the browser's own question; UI review 2026-12-14, 4.6: "at least remind them
+// once before they leave").  A part the page can fetch again never asks: its address holds the design.
+let leaveAsked = null;
+function unsavedBuild() {
+  // The build id of the user's own file's sensor while it is on the part, the inputs' own, and not yet downloaded.
+  if (!cad.mesh || cad.defaultFile || cad.mode !== "cad" || !(sensorCurrent() && cad.map?.ok)) return null;
+  const saved = cad.exported.get(cad.map.build_id);
+  return saved?.has("top-gerber") && saved.has("bottom-gerber") ? null : cad.map.build_id;
+}
+function onBeforeUnload(event) {
+  const build = unsavedBuild();
+  if (!build || leaveAsked === build) return;
+  leaveAsked = build;
+  event.preventDefault();
+  event.returnValue = "";
+}
+function impliedFace(entry) {
+  // The face a part's own address means: a Library sensor's fit's, the default part's first flat candidate, none for a sample.
+  const plan = !entry?.sample && cad.entry && cad.defaultFit ? cad.defaultFit.request : null;
+  const face = cad.inspect?.candidates?.flat?.[0];
+  if (entry?.sample) return {plan: null, ops: []};
+  return {plan, ops: plan ? structuredClone(plan.selection.ops) : face ? [{op: "grow", mode: "add", seed_facet: face.seed_facet, preset: face.preset}] : []};
+}
+async function restoreSaved(entry) {
+  // What the address saved for the page's own part, put back as the visitor left it and nothing built: the options, the
+  // face (the address's, else the one the part's sensor is built on, with that face's own border or base point) and the
+  // base edge.  A face or an edge that is not this part's is left out, and said.
+  const load = cad.seq.load;
+  const ours = () => cad.defaultFile && cad.seq.load === load && cad.mode === "cad";
+  if (!ours()) return;
+  if (!entry?.sample) cad.defaultBuild = "stopped";
+  const {plan, ops: implied} = impliedFace(entry);
+  if (plan) applyLibraryOptions(plan.options || {});
+  if (SAVED.set) applySet(SAVED.set);
+  cad.impliedOps = canonical(implied);
+  const facets = (cad.parsed?.positions.length || 0) / 9;
+  const asked = SAVED.face ? faceOps(SAVED.face) : null;
+  const known = Boolean(asked) && asked.every(op => op.seed_facet < facets);
+  const ops = known ? asked : implied;
+  let note = SAVED.face && !known ? "The address's face is not one of this part's; click the face the sensor goes on." : "";
+  if (ops.length) {
+    Object.assign(cad, {ops, opsHistory: []});
+    await runSelect({look: true});
+    if (!ours()) return;
+    if (cad.selection && !cad.selectionError) {
+      if (!known) {
+        if (plan?.border) commitBorder(structuredClone(plan.border.uv), {side: "auto"});
+        else if (plan && isPoint(plan.base)) choosePoint(plan.base.point_xyz);
+        else if (!plan) { const border = defaultBorder(); if (border) commitBorder(border, {side: "auto"}); }
+        cad.impliedSide = canonical(cad.side);
+      }
+      const edge = SAVED.edge;
+      const point = /^p(-?[\d.]+)_(-?[\d.]+)_(-?[\d.]+)$/.exec(edge);
+      if (/^\d+$/.test(edge) && exitEdges()[Number(edge)]) chooseSide(edge);
+      else if (point && !borderEdited()) choosePoint(point.slice(1).map(Number));
+      else if (edge) note = note || "The address's base edge is not one of this face's; the base edge is Auto.";
+    }
+  }
+  if (note) setStatus("warning", note);
+  renderState();
+}
+
 async function loadDefaultPart() {
   // CAD mode's part until the user chooses one (DEFAULT_PART, the Library's sensor of ?part=<id>, or the sample of
   // gen.html?sample=<id>): fetched once, and dropped when a file came meanwhile.  The default part's and a Library sensor's
@@ -617,7 +887,10 @@ async function loadDefaultPart() {
       if (entry && cad.defaultFile) cad.entry = entry.sample ? entry : {...entry, fitError: fitError || (cad.defaultFit ? "" : "no request or reply")};
       cad.viewer?.setMarkScale(sampleFingerRadius());
       libraryNote();
-      if (!entry?.sample) await buildDefaultSensor();
+      if (entry?.sample) faceSample();
+      // The address saved a design for this part: it is put back and nothing is built (restoreSaved); else as ever.
+      if (SAVED_KEYS.some(key => SAVED[key])) await restoreSaved(entry);
+      else if (!entry?.sample) await buildDefaultSensor();
       if (missing) {
         // Said once the sensor is built and mapped (the map's own status would cover it).
         await whenIdle("map");
@@ -636,6 +909,7 @@ async function loadDefaultPart() {
   if (ticket === cad.seq.load && cad.loading === part.name && cad.defaultPart !== "loaded") setLoading(null);
   // Its build not started (buildDefaultSensor settles its own; a sample's part is never built here, idle).
   if (cad.defaultBuild === "pending") cad.defaultBuild = "stopped";
+  addressReady = true;  // from here the address follows the visitor (syncAddress, in renderState)
   renderState();
 }
 
@@ -668,10 +942,10 @@ async function libraryPart(id, {fallback = true} = {}) {
 }
 
 function dropPartParameter() {
-  // ?part and ?sample off the address (replaceState), every other parameter as written (?debug stays ?debug) and the
-  // hash kept.
+  // ?part and ?sample off the address (replaceState), and with them what the address saved for that part (face, edge,
+  // set); every other parameter as written (?debug stays ?debug) and the hash kept.
   const pairs = location.search.slice(1).split("&").filter(pair => pair !== "");
-  const kept = pairs.filter(pair => !["part", "sample"].includes(pair.split("=")[0]));
+  const kept = pairs.filter(pair => !["part", "sample", ...SAVED_KEYS].includes(pair.split("=")[0]));
   if (kept.length === pairs.length) return;
   history.replaceState(history.state, "", `${location.pathname}${kept.length ? `?${kept.join("&")}` : ""}${location.hash}`);
 }
@@ -790,7 +1064,7 @@ async function buildDefaultSensor() {
     renderState();
     if (plan) applyLibraryOptions(plan.options || {});
     const ops = plan ? structuredClone(plan.selection.ops) : [{op: "grow", mode: "add", seed_facet: face.seed_facet, preset: face.preset}];
-    Object.assign(cad, {ops, opsHistory: []});
+    Object.assign(cad, {ops, opsHistory: [], impliedOps: canonical(ops)});
     await runSelect({look: true});
     const select = cad.seq.select;
     if (!ours() || !cad.selection || cad.selectionError) return false;
@@ -801,6 +1075,7 @@ async function buildDefaultSensor() {
       const border = defaultBorder();
       if (border) commitBorder(border, {side: "auto"});
     }
+    cad.impliedSide = canonical(cad.side);
     await runFit();
     const fit = cad.seq.fit;
     if (!ours() || cad.seq.select !== select || !chosenProposal() || fitStale()) return false;
@@ -851,7 +1126,7 @@ async function loadFile(file, {isDefault = false} = {}) {
   }
   abortRequests("inspect", "select", "fit", "preview", "map");
   if (!isDefault) leaveLibrary();  // the user's own file: a Library sensor's ?part and options go
-  Object.assign(cad, {fileName: file.name, defaultFile: isDefault, mesh, parsed, inspect: null, facetMismatch: false, ops: [], opsHistory: [], selection: null, selectionError: null, runs: [], side: "auto", error: null,
+  Object.assign(cad, {fileName: file.name, defaultFile: isDefault, mesh, parsed, inspect: null, facetMismatch: false, ops: [], opsHistory: [], selection: null, selectionError: null, runs: [], side: "auto", impliedOps: "[]", impliedSide: '"auto"', error: null,
     fitSource: null, newPart: true});
   syncResults();  // the build below, if any, is the part before's
   resetBorder();
@@ -923,7 +1198,7 @@ function removeModel() {
   leaveLibrary();
   const name = cad.fileName;
   Object.assign(cad, {fileName: "", defaultFile: false, mesh: null, parsed: null, inspect: null, hidden: new Set(), facetMismatch: false,
-    ops: [], opsHistory: [], selection: null, selectionError: null, runs: [], side: "auto", error: null});
+    ops: [], opsHistory: [], selection: null, selectionError: null, runs: [], side: "auto", impliedOps: "[]", impliedSide: '"auto"', error: null});
   resetBorder();
   resetFit();
   cad.viewer?.clear();
@@ -949,6 +1224,7 @@ function guessScale(positions) {
 
 function showMesh() {
   if (!cad.viewer || !cad.parsed || !cad.inspect) return;
+  cad.hint = null;  // the viewer's tint goes with its mesh (setMesh)
   cad.viewer.setMesh(cad.parsed.positions, cad.inspect.mesh.scale_to_mm, cad.facetMismatch ? [] : cad.inspect.hidden_facets);
   cad.viewer.setMarkScale(sampleFingerRadius());
   $("cadDrop").hidden = true;
@@ -1171,7 +1447,7 @@ async function runSelect({look = false, adding = false} = {}) {
     if (adding) {
       cad.ops = cad.opsHistory.pop() ?? cad.ops.slice(0, -1);
       await runSelect();
-      if (sequence + 1 === cad.seq.select) fail(error, "Not added; the selection is kept");
+      if (sequence + 1 === cad.seq.select) fail(error, "Not added; the selection is kept", false);
       return;
     }
     // The last operation is kept so a following one can repair the selection; Undo drops it.
@@ -1284,7 +1560,8 @@ function viewClear() {
   // framed selection keeps clear of them.
   const view = $("cadView").getBoundingClientRect();
   const tools = $("cadViewTools").getBoundingClientRect(); const camera = document.querySelector(".cad-views")?.getBoundingClientRect();
-  const clear = {top: camera && camera.height ? camera.bottom - view.top + 8 : 0, side: tools.width ? tools.right - view.left + 8 : 0};
+  const fold = $("cadViewsFold").getBoundingClientRect();  // a narrow screen's, the camera folded in it
+  const clear = {top: camera && camera.height ? camera.bottom - view.top + 8 : fold.height ? fold.bottom - view.top + 8 : 0, side: tools.width ? tools.right - view.left + 8 : 0};
   cad.viewer?.setClearance(clear);  // the viewer's own framings (a new mesh's) keep clear of them too
   return clear;
 }
@@ -1404,7 +1681,7 @@ function renderSides() {
     ? option("point", `At the picked point (${cad.side.point_xyz.map(value => fmt(value, 1)).join(", ")}) · the boundary within about ${ARC_HALF_LENGTH_MM} mm`, "picked with the Base edge tool")
     : null;
   const shortText = edited
-    ? `${plural(short, "shorter border edge")} (under ${EXIT_MIN_MM} mm) not listed: the tails need an edge of at least ${EXIT_MIN_MM} mm.`
+    ? `${plural(short, "shorter side")} (under ${EXIT_MIN_MM} mm) not listed: the tails need an edge of at least ${EXIT_MIN_MM} mm.`
     : `${plural(short, "shorter side")} (under ${MIN_LISTED_SIDE_MM} mm) not listed. On a rounded edge, click the edge with the Base edge tool: the tails then cross the boundary within about ${ARC_HALF_LENGTH_MM} mm of that point.`;
   const none = edited && !listed.length
     ? el("p", {className: "cad-error cad-side-none"}, `No edge of the border is ${EXIT_MIN_MM} mm or longer, so the tails have no exit: drag an edge longer or delete corners.`) : null;
@@ -1422,7 +1699,7 @@ function chooseSide(value) {
   renderSides();
   paintSide();
   const edge = exitEdges()[cad.side];
-  setStatus("ok", cad.side === "auto" ? `Base edge: auto (the fit tries the longer ${borderEdited() ? "border edges" : "straight sides"}).`
+  setStatus("ok", cad.side === "auto" ? `Base edge: auto (the fit tries the longer ${borderEdited() ? "sides" : "straight sides"}).`
     : `Base edge: ${edgeName(cad.side).toLowerCase()} (${fmt(edge?.length, 1)} mm).`);
   renderState();
 }
@@ -1534,7 +1811,40 @@ function borderEdited() {
 function vertices() {
   return {positions: cad.parsed.positions, scale: cad.inspect.mesh.scale_to_mm};
 }
-const edgeName = index => `${borderEdited() ? "Border edge" : "Side"} ${index}`;
+const edgeName = index => `Side ${index}`;  // an edited border's edges too (UI review 2026-12-14, section 10)
+// The base edge the design uses, by name: the one picked, or the one Auto stands for (defaultEdge); null with no face or
+// no edge (an arc).  Advanced Customization's bar shows it with the pitch and the tails (UI review 2026-12-14, 4.4).
+function baseEdgeName() {
+  if (!cad.selection) return null;
+  if (isPoint(cad.side)) return "picked point";
+  const index = cad.side === "auto" ? defaultEdge() : cad.side;
+  return index === null || index === undefined ? null : edgeName(index);
+}
+const mmText = value => (Number.isFinite(Number(value)) && String(value).trim() !== "" ? `${Number(Number(value).toFixed(2))} mm` : "—");
+function customizeHintText() {
+  const pitch = $("cadObjective").value === "fixed_pitch" ? `pitch ${mmText($("cadPitch").value)}` : `pitch from ${mmText($("cadMinPitch").value)}`;
+  const name = baseEdgeName();
+  const edge = cad.side === "auto" ? (name ? `auto (${name})` : "auto") : name || "auto";
+  return `${pitch} · tails ${mmText($("cadTailExtension").value)} · base edge ${edge}`;
+}
+// The tab's title names the mode, and a Library sensor shown first (UI review 2026-12-14, section 10: two tabs told
+// apart): "Gen by Surface · FlexiTac-Gen", "Rectangular · FlexiTac-Gen", "AgileX Piper, 2 mm · Gen by Surface · FlexiTac-Gen".
+function syncTitle() {
+  const mode = cad.mode === "cad" ? "Gen by Surface" : "Rectangular";
+  const sensor = cad.mode === "cad" && cad.entry && !cad.entry.sample && cad.entry.label ? `${cad.entry.label} · ` : "";
+  const title = `${sensor}${mode} · FlexiTac-Gen`;
+  if (document.title !== title) document.title = title;
+}
+function syncCustomizeHint() {
+  const hint = $("cadCustomizeHint");
+  const text = customizeHintText();
+  if (hint && hint.textContent !== text) hint.textContent = text;
+  // The tools' Base edge row names it too: "2 Base edge · Side 0" (UI review 2026-12-14, 4.4 point 2).
+  const tool = $("cadToolEdge");
+  const name = baseEdgeName();
+  const edge = name ? `· ${name === "picked point" ? "point" : name}` : "";
+  if (tool && tool.textContent !== edge) { tool.textContent = edge; tool.hidden = !edge; }
+}
 
 function uvSegmentRun(uv, index) {
   // Edge `index` of a uv polygon on the part (STL mm): over the facets, beyond them on the nearest facet's plane.
@@ -1700,15 +2010,92 @@ function hoverEdge(index, at = null) {
   label.style.left = `${Math.max(4, left)}px`;
   label.style.top = `${Math.max(4, top)}px`;
 }
+// The hint under the pointer (UI review 2026-12-14, 4.3: "this step decides the whole sensor and is found by trying"):
+// with the Select a surface tool, the face a click would take is tinted faintly and the pointer is a hand.  The server
+// grows a click's face (surface/select.py grow: across an edge of at most theta_d, each facet within theta_c of the
+// seed's normal); the page repeats that walk on the file's facets for the hint alone (no blend radius, no stretch
+// limit: the server's answer is the selection, this only shows where one would be).  A mouse's only: a touch has no
+// hover.  The file's edges are found once, at its first hint; a mesh over HINT_MAX_FACETS gets the hand alone.
+const HINT_MAX_FACETS = 400000;
+let hintMesh = null;
+function hintTopology() {
+  const positions = cad.parsed?.positions;
+  if (!positions) return null;
+  if (hintMesh?.positions === positions) return hintMesh;
+  const count = positions.length / 9;
+  if (count > HINT_MAX_FACETS) { hintMesh = {positions, neighbours: null, normals: null}; return hintMesh; }
+  const ids = new Map(); const corner = new Int32Array(3 * count);
+  for (let i = 0; i < 3 * count; i += 1) {
+    const key = `${positions[3 * i]},${positions[3 * i + 1]},${positions[3 * i + 2]}`;
+    let id = ids.get(key);
+    if (id === undefined) { id = ids.size; ids.set(key, id); }
+    corner[i] = id;
+  }
+  const points = ids.size; const edges = new Map();
+  const neighbours = new Int32Array(3 * count).fill(-1); const normals = new Float32Array(3 * count);
+  for (let facet = 0; facet < count; facet += 1) {
+    const p = 9 * facet;
+    const ux = positions[p + 3] - positions[p], uy = positions[p + 4] - positions[p + 1], uz = positions[p + 5] - positions[p + 2];
+    const vx = positions[p + 6] - positions[p], vy = positions[p + 7] - positions[p + 1], vz = positions[p + 8] - positions[p + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const length = Math.hypot(nx, ny, nz) || 1;
+    normals[3 * facet] = nx / length; normals[3 * facet + 1] = ny / length; normals[3 * facet + 2] = nz / length;
+    for (let k = 0; k < 3; k += 1) {
+      const a = corner[3 * facet + k]; const b = corner[3 * facet + (k + 1) % 3];
+      if (a === b) continue;
+      const key = a < b ? a * points + b : b * points + a;
+      const other = edges.get(key);
+      if (other === undefined) edges.set(key, 3 * facet + k);
+      else if (other >= 0) { neighbours[3 * facet + k] = Math.floor(other / 3); neighbours[other] = facet; edges.set(key, -1); }  // a third facet on an edge joins nothing
+    }
+  }
+  hintMesh = {positions, neighbours, normals};
+  return hintMesh;
+}
+function hintFacets(seed) {
+  const mesh = hintTopology();
+  if (!mesh?.neighbours) return [];
+  const [thetaD, thetaC] = presetValues();
+  const cosD = Math.cos(Math.min(Math.max(thetaD, 0), 180) * Math.PI / 180);
+  const cosC = thetaC >= 180 ? -2 : Math.cos(Math.max(thetaC, 0) * Math.PI / 180);
+  const n = mesh.normals; const dot = (a, b) => n[3 * a] * n[3 * b] + n[3 * a + 1] * n[3 * b + 1] + n[3 * a + 2] * n[3 * b + 2];
+  const seen = new Set([seed]); const list = [seed];
+  for (let i = 0; i < list.length; i += 1) {
+    for (let k = 0; k < 3; k += 1) {
+      const next = mesh.neighbours[3 * list[i] + k];
+      if (next < 0 || seen.has(next) || cad.hidden.has(next) || dot(list[i], next) < cosD || dot(seed, next) < cosC) continue;
+      seen.add(next); list.push(next);
+    }
+  }
+  return list;
+}
+function setHint(hint) {
+  if (!hint && !cad.hint) return;
+  cad.hint = hint;
+  cad.viewer?.setHint(hint ? hint.list : []);
+  const canvas = $("cadView").querySelector("canvas");
+  if (canvas && !cad.editing) canvas.style.cursor = hint ? "pointer" : "";
+  renderState();
+}
+function hintAt(at) {
+  // The face under the pointer, unless a click there would take nothing new (off the part, a hidden facet, a facet of
+  // the selection) or the tool, the editor or the file rules a click out.
+  const off = !at || at.buttons || at.type !== "mouse" || radioValue("cadTool") !== "grow" || !cad.viewer || !cad.inspect || cad.editing || cad.facetMismatch;
+  const hit = off ? null : cad.viewer.pick(at.x, at.y);
+  if (!hit || cad.hidden.has(hit.facet) || isSelected(hit.facet)) { setHint(null); return; }
+  if (cad.hint?.facets.has(hit.facet)) return;
+  const list = hintFacets(hit.facet);
+  setHint({list: list.length ? list : [hit.facet], facets: new Set(list.length ? list : [hit.facet])});
+}
 let hoverFrame = 0;
 let hoverAt = null;
 function onViewPointerMove(event) {
   // The viewer swallows the moves of a handle drag; an orbit (a button held) shows no hover.
-  hoverAt = {x: event.clientX, y: event.clientY, buttons: event.buttons};
+  hoverAt = {x: event.clientX, y: event.clientY, buttons: event.buttons, type: event.pointerType};
   if (hoverFrame) return;
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
     const at = hoverAt;
+    hintAt(at);
     if (!at || at.buttons || radioValue("cadTool") !== "edge" || !cad.viewer || !cad.selection) { hoverEdge(null); return; }
     const near = cad.viewer.nearestVisiblePoint(edgeRuns(), at.x, at.y);
     hoverEdge(near ? near.index : null, near ? at : null);
@@ -1944,6 +2331,7 @@ function onViewDoubleClick(event) {
   if (uv) insertCorner(near.index, uv);
 }
 function onViewKey(event) {
+  if (onFaceKey(event)) { event.preventDefault(); return; }
   if (!cad.editing || !cad.border) return;
   const key = event.key; const command = event.ctrlKey || event.metaKey;
   if ((key === "Delete" || key === "Backspace") && cad.border.selected !== null) borderAction("delete");
@@ -1953,6 +2341,61 @@ function onViewKey(event) {
     if (cad.border.selected !== null) { cad.border.selected = null; paintBorder(); renderBorderBar(); renderState(); } else setEditing(false);
   } else return;
   event.preventDefault();
+}
+
+// Faces by the keyboard (the review of 2026-12-14, D12; no list on the page since the user's decision of 2026-10-30):
+// with the 3D view focused, [ and ] step through the server's ranked candidate faces (the inspect reply's, for the
+// Selection settings' preset), the one stepped to drawn as a selection is and turned to (a sensor shown grey), the
+// selection itself untouched; Enter selects it as a click on it would; Escape, or the view left, draws the selection again.
+const faceKeys = {index: -1, shown: null, seq: 0, status: null};
+function rankedFaces() {
+  const preset = $("cadPreset").value;
+  return cad.inspect?.candidates?.[["flat", "surface", "smooth"].includes(preset) ? preset : "flat"] || [];
+}
+function endFaceKeys() {
+  const shown = faceKeys.shown; const status = faceKeys.status;
+  faceKeys.index = -1; faceKeys.shown = null; faceKeys.seq += 1; faceKeys.status = null;
+  if (!shown || !cad.viewer) return;
+  if (status) setStatus(status.kind, status.message);  // the status as it was before the first step
+  paintSelection();
+  if (cad.map) cad.viewer.setOverlayStale(cad.stale || cad.designStale);
+}
+async function stepFace(step) {
+  const faces = rankedFaces();
+  if (!cad.viewer || !faces.length || cad.facetMismatch) return;
+  faceKeys.index = faceKeys.index < 0 ? (step > 0 ? 0 : faces.length - 1) : (faceKeys.index + step + faces.length) % faces.length;
+  const face = faces[faceKeys.index]; const seq = (faceKeys.seq += 1);
+  if (!faceKeys.status) faceKeys.status = {...cad.status};
+  try {
+    const reply = await request("face-key", "select", {selection: {ops: [growOp(face.seed_facet, "add")]}});
+    if (seq !== faceKeys.seq) return;
+    const loop = reply.selection.outline_xyz || [];
+    faceKeys.shown = face;
+    cad.viewer.setSelection(reply.selection.facets);
+    cad.viewer.setOutline(loop.length > 1 ? loop : null);
+    cad.viewer.setSide(null);  // the selection's exit and its sensor are not the face's: the exit gone, the taxels grey
+    if (cad.map) cad.viewer.setOverlayStale(true);
+    if (loop.length) {
+      const center = [0, 1, 2].map(k => loop.reduce((total, point) => total + point[k], 0) / loop.length);
+      cad.viewer.lookAt(center, reply.selection.normal || face.mean_normal, Math.max(...loop.map(point => distance3(point, center))), viewClear());
+    }
+    setStatus("neutral", `Face ${faceKeys.index + 1} of ${faces.length}, ${Math.round(face.area_mm2).toLocaleString("en-US")} mm²: Enter selects it.`);
+  } catch (error) {
+    if (seq === faceKeys.seq && !aborted(error)) fail(error, "That face cannot be shown", false);
+  }
+}
+function onFaceKey(event) {
+  if (cad.editing || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (event.key === "[" || event.key === "]") { stepFace(event.key === "]" ? 1 : -1); return true; }
+  if (event.key === "Enter" && faceKeys.shown) {
+    const seed = faceKeys.shown.seed_facet;
+    endFaceKeys();
+    if (quickMode()) autoSelect(seed, $("cadPreset").value);
+    else toggleSurface(seed, growOp(seed, "add"));
+    return true;
+  }
+  if (event.key === "Escape" && faceKeys.shown) { endFaceKeys(); return true; }
+  return false;
 }
 
 function syncBorderRules() {
@@ -2018,7 +2461,9 @@ function staleText() {
     : "Settings changed: fit again to update the proposals (Generate waits for the new fit).";
 }
 function onConfigChange() {
-  if (!cad.fit) return;
+  syncCustomizeHint();
+  syncAddress();  // an option changed before any fit (no renderState below): the address follows it all the same
+  if (!cad.fit) { if (cad.fitFailed) renderState(); return; }  // a refused fit's Generate sensor on again (fitRepeats)
   $("cadFitNote").textContent = fitStale() ? staleText() : "";
   $("cadFitFacts").textContent = fitNote();
   renderGenerate();
@@ -2074,18 +2519,19 @@ function resetFit() {
   paintSide();
 }
 
+// The page never scrolls by itself (UI review 2026-12-14, 4.6): only after a press of the user's, and only when the 3D
+// view is wholly out of the window, and then at once (no smooth scroll).
+function viewOffScreen() {
+  const rect = $("cadView").getBoundingClientRect();
+  return rect.height > 0 && (rect.bottom <= 0 || rect.top >= window.innerHeight);
+}
 function keepViewInSight() {
-  // After a fit the proposal is drawn on the part: bring the view back if it is mostly scrolled away.
-  const view = $("cadView");
-  const rect = view.getBoundingClientRect();
-  const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
-  if (rect.height > 0 && visible < 0.3 * rect.height) {
-    const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    view.scrollIntoView({block: "nearest", behavior: smooth ? "smooth" : "auto"});
-  }
+  // After a fit Generate sensor or Advanced's Fit asked for the proposal is drawn on the part: the view brought back when
+  // none of it shows (a scrolled page at 1024 x 768 had it wholly above the window).
+  if (viewOffScreen()) $("cadView").scrollIntoView({block: "nearest", behavior: "auto"});
 }
 
-async function runFit() {
+async function runFit({reveal = false} = {}) {
   if (!cad.selection) return;
   if (cad.limitsSync) await cad.limitsSync;
   const {options, invalid} = fitOptions();
@@ -2107,6 +2553,8 @@ async function runFit() {
   cad.fitOptions = options;  // the options of the last fit request (the state dump shows them)
   const base = basePayload(border);
   cad.fitRequest = {border, base};
+  const inputs = {mesh: cad.mesh, inputs: fitInputs(options, border)};
+  cad.fitFailed = null;
   const sequence = cad.seq.fit;
   setStatus("neutral", `Fitting the sensor${border ? " inside your border" : ""}: searching rows, columns, routing and role mapping on the surface…`);
   $("cadFit").disabled = true;
@@ -2121,11 +2569,11 @@ async function runFit() {
     cad.error = cad.facetMismatch ? "E_CLIENT_FACET_ORDER" : null;
     const count = reply.proposals.length;
     if (count) setStatus("ok", `${plural(count, "proposal")}${border ? " inside your border" : ""}; #1 has ${reply.proposals[0].metrics.taxels} taxels. Check it on the part, then Generate.`);
-    else setStatus("warning", "No proposal: change the settings or the selection.");
+    else { cad.fitFailed = inputs; setStatus("warning", "No proposal: change the settings or the selection."); }
     renderProposals();
     if (count) {
       chooseProposal(0, {look: true});
-      keepViewInSight();
+      if (reveal) keepViewInSight();
     }
     // Auto names the edge it chose.
     renderSides();
@@ -2134,6 +2582,7 @@ async function runFit() {
     if (error.code === "E_SURFACE_NOT_DEVELOPABLE" && Number.isFinite(error.details?.stretch)) {
       // Beyond the strain limit (2026-11-17): the line beside Shrink to fit says how far and how much fits.
       cad.fitRefusal = error.details;
+      cad.fitFailed = inputs;
       cad.error = error.code;
       renderShrink();
       setStatus("warning", `Not fitted: over the ${percent(error.details.strain_limit)} strain limit.`);
@@ -2141,6 +2590,7 @@ async function runFit() {
     }
     // E_SURFACE_NO_FIT details: {rejected: [{reason, count}], bases}.
     const reasons = error.details?.rejected || error.details?.reasons;
+    if (error.code === "E_SURFACE_NO_FIT" || error.code === "E_SURFACE_BORDER") cad.fitFailed = inputs;
     fail(error, "No fit");
     if (Array.isArray(reasons) && reasons.length) {
       const text = reasons.map(reason => (typeof reason === "string" ? reason : `${reason.count ?? ""} ${reason.reason || JSON.stringify(reason)}`.trim()));
@@ -2270,7 +2720,7 @@ function renderCard() {
   if (proposal.placement.border) {
     // A fit with a border (surface/border.py): the metrics' border area and share on the surface; the exit is its edge.
     facts.splice(1, 0, ["Border", `${plural(proposal.placement.border.uv.length, "corner")}, ${fmt(m.border_area_mm2, 1)} mm², ${share(m.border_on_surface_share)} on the surface: `
-      + `every taxel inside it (the routing may leave it); the tails leave across border edge ${proposal.placement.base_side}`]);
+      + `every taxel inside it (the routing may leave it); the tails leave across side ${proposal.placement.base_side}`]);
   }
   if (bus) {
     const band = bus.band_mm || {};
@@ -2365,7 +2815,7 @@ function drawOverlay(map, design) {
   const matrix = design?.matrix || {};
   const radius = 0.5 * Math.min(matrix.taxel_width_mm || 1, matrix.taxel_height_mm || 1);
   cad.viewer.setOverlay(map, {taxelRadiusMm: radius});
-  cad.viewer.setOverlayStale(cad.stale && map === cad.map);
+  cad.viewer.setOverlayStale((cad.stale || designStale()) && map === cad.map);
 }
 
 function renderViewNote(proposal) {
@@ -2446,7 +2896,7 @@ function renderFlat() {
   const field = m.taxels < positions ? `taxel field (dashed: ${m.taxels} of ${m.rows} × ${m.columns} positions, ${fmt(100 * m.sampled, 0)} % sampled, in ${fmt(m.field_mm[0], 1)} × ${fmt(m.field_mm[1], 1)} mm)`
     : `taxel field (dashed, ${m.rows} × ${m.columns} positions, ${fmt(m.field_mm[0], 1)} × ${fmt(m.field_mm[1], 1)} mm)`;
   const dotted = containmentOf(proposal) === "field" ? "dotted where they leave the surface (the field alone must lie on it)" : "dotted past the base edge";
-  const exit = placement.base_kind === "arc" ? "tail exit chord" : placement.base_kind === "border" ? `border edge ${placement.base_side} (the tail exit)` : "base edge";
+  const exit = placement.base_kind === "arc" ? "tail exit chord" : placement.base_kind === "border" ? `side ${placement.base_side} (the tail exit)` : "base edge";
   const fenced = border ? ", your border (blue; hatched beyond the surface: no taxels there)" : "";
   $("cadFlatCaption").textContent = `Proposal #${proposal.rank} flattened, in the boards' frame (tails down), seen from outside: surface (sand)${fenced}, Row FPC (copper), Column FPC (teal), the boards ${dotted}, ${field}, ${exit} (magenta)${taxels.length ? `, ${taxels.length} taxels` : ""}.`;
 }
@@ -2513,6 +2963,15 @@ function onResult(event) {
   renderState();
 }
 
+function onExported(event) {
+  // A Gerber ZIP saved (web/app.js downloadExport): the guide's step 3 is done once both of the build's are.
+  const {kind, build_id: build} = event.detail || {};
+  if (!/^(top|bottom)-gerber$/.test(kind || "") || !build) return;
+  if (!cad.exported.has(build)) cad.exported.set(build, new Set());
+  cad.exported.get(build).add(kind);
+  renderState();
+}
+
 function onCleared() {
   // Followed by "fpc:result" for a blocked build; alone after a failed request.
   if (cad.pendingBuild && cad.mode === "cad") setStatus("error", "The generation failed or was blocked; see the status below.");
@@ -2550,6 +3009,7 @@ async function mapBuild(result, {look = false} = {}) {
     return;
   }
   setStatus("neutral", `Mapping build ${result.manifest.build_id} onto the part…`);
+  cad.mapAsked = result.manifest.build_id;  // setMode: the build whose map is on its way
   try {
     const reply = await request("map", "map", {selection: {ops: cad.ops}, placement: proposal.placement, design: result.design, options: proposal.placement.options});
     if (sequence !== cad.seq.map) return;
@@ -2648,8 +3108,8 @@ function onStaleChange() {
   const stale = $("workbench").classList.contains("is-stale");
   if (stale === cad.stale) return;
   cad.stale = stale;
-  if (cad.viewer && cad.map) cad.viewer.setOverlayStale(stale);
-  $("cadVerify").classList.toggle("is-stale", stale);
+  if (cad.viewer && cad.map) cad.viewer.setOverlayStale(stale || cad.designStale);
+  $("cadVerify").classList.toggle("is-stale", stale || cad.designStale);
   renderDownloads();
   renderState();
 }
@@ -2892,7 +3352,8 @@ function onPartState() {
 // -- 8. downloads --------------------------------------------------------------------------
 
 function downloadsReady() {
-  return Boolean(cad.map) && !cad.stale && cad.lastResult?.ok === true && cad.lastResult.manifest.build_id === cad.map.build_id;
+  // One rule with the Downloads card's (designStale, the UI review of 2026-12-14, 4.2).
+  return Boolean(cad.map) && !cad.stale && !designStale() && cad.lastResult?.ok === true && cad.lastResult.manifest.build_id === cad.map.build_id;
 }
 function placementDocument() {
   // The placement of the mapped build: the map's (its design and build id, e.g. after a tail edit),
@@ -2909,7 +3370,9 @@ function renderDownloads() {
   $("cadSavePlacement").disabled = !ready || !placementDocument();
   // For simulation (surface.simulation): none for a grid of one row or one column.
   $("cadSaveSim").disabled = !ready || !cad.map.simulation;
+  document.querySelectorAll("[data-cad-save]").forEach(button => { button.disabled = $(button.dataset.cadSave).disabled; });
   $("cadDownloadNote").textContent = ready ? `Build ${cad.map.build_id}: every file name starts with the build id.${placementDocument() ? "" : " No placement document describes this build: fit again to save one."}`
+    : designStale() ? STALE_DOWNLOADS
     : cad.map && cad.stale ? `Disabled: the form no longer matches build ${cad.map.build_id}. Regenerate first.`
       : "Downloads are enabled for a mapped build that matches the form.";
 }
@@ -2920,7 +3383,7 @@ function saveBlob(name, text, type) {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus("ok", `Saved ${name}.`);
+  setStatus("ok", `Saved ${name}.`, {say: true});
 }
 function csvText(map) {
   const reader = map.taxels.some(taxel => taxel.reader);
@@ -2956,6 +3419,17 @@ function readerLines(reader, rowPin, columnPin) {
   const [sense, drive] = reader.sense_board === "row" ? [rowPin, columnPin] : [columnPin, rowPin];
   return {sense_line: `SR${sense}`, drive_line: `SC${drive}`, frame_index: (drive - 1) * reader.sense_lines + (sense - 1)};
 }
+// The simulation config's text, as surface.simulation.dumps lays it out: one taxel row and one outline vertex to a line.
+function simulationText(sim) {
+  const lines = rows => `[\n${rows.map(row => `  ${JSON.stringify(row)}`).join(",\n")}\n ]`;
+  const blocks = [];
+  const held = Object.fromEntries(Object.entries(sim).map(([key, value]) => {
+    if (!["xyz_mm", "normal", "face_xyz_mm"].includes(key)) return [key, value];
+    blocks.push(lines(value));
+    return [key, `\u0000${blocks.length - 1}\u0000`];
+  }));
+  return `${JSON.stringify(held, null, 1).replace(/"\\u0000(\d+)\\u0000"/g, (_, index) => blocks[Number(index)])}\n`;
+}
 function download(kind) {
   if (!downloadsReady()) return;
   const map = cad.map; const id = map.build_id;
@@ -2967,7 +3441,7 @@ function download(kind) {
     saveBlob(`${id}-taxel-map.json`, `${JSON.stringify(body, null, 2)}\n`, "application/json");
   } else if (kind === "csv") saveBlob(`${id}-taxel-map.csv`, csvText(map), "text/csv");
   else if (kind === "wrap") saveBlob(`${id}-wrap-template.svg`, map.wrap_svg, "image/svg+xml");
-  else if (kind === "sim" && map.simulation) saveBlob(`${id}-sim.json`, `${JSON.stringify(map.simulation, null, 2)}\n`, "application/json");
+  else if (kind === "sim" && map.simulation) saveBlob(`${id}-sim.json`, simulationText(map.simulation), "application/json");
 }
 
 // -- samples (gen.html #samplePalette; the user's request of 2026-11-06) ----------------------------------------
@@ -2987,7 +3461,7 @@ async function sampleLookup(id) {
   if (!found) throw new Error(`its sensor ${sample.library} is not in the Library`);
   const part = sample.mesh ? {url: `static/samples/${sample.mesh.file}`, name: sample.mesh.name} : {url: found.part.url, name: found.part.name};
   return {part, entry: {...found.entry, sample: {id: sample.id, name: sample.name, gripper: Boolean(sample.mesh), camera: sample.camera || null,
-    partFacets: sample.mesh ? found.part.facets || 0 : 0}}};
+    partFacets: sample.mesh ? found.part.facets || 0 : 0, faceFrom: found.part.fit}}};
 }
 
 async function samplePart(id) {
@@ -3002,7 +3476,8 @@ async function samplePart(id) {
 
 function sampleAddress(id) {
   // gen.html?sample=<id> in the address (replaceState; ?part goes, every other parameter and the hash kept): a reload shows it.
-  const pairs = location.search.slice(1).split("&").filter(pair => pair !== "" && !["part", "sample"].includes(pair.split("=")[0]));
+  // (The part before's face and edge go with it; set= follows the options, which stay as they are: syncAddress.)
+  const pairs = location.search.slice(1).split("&").filter(pair => pair !== "" && !["part", "sample", "face", "edge"].includes(pair.split("=")[0]));
   pairs.push(`sample=${encodeURIComponent(id)}`);
   history.replaceState(history.state, "", `${location.pathname}?${pairs.join("&")}${location.hash}`);
 }
@@ -3070,6 +3545,7 @@ async function loadSample(id) {
     cad.viewer?.setMarkScale(sampleFingerRadius());
     sampleAddress(id);
     libraryNote();
+    faceSample();
   } catch (error) {
     if (!live()) return;
     setLoading(null);
@@ -3091,9 +3567,60 @@ async function loadSample(id) {
 }
 
 function frameSample() {
-  // The sample shown, framed again (a press on its tile): the visitor's selection (lookAtSelection), else the whole part.
+  // The sample shown, framed again (a press on its tile): the visitor's selection (lookAtSelection), else the whole part
+  // facing its sensing face (faceSample), or from the corner when that is not known.
   if (!cad.viewer || !cad.inspect) return;
-  if (cad.selection) lookAtSelection(); else cad.viewer.view("iso", viewClear());
+  if (cad.selection) lookAtSelection();
+  else faceSample().then(faced => { if (!faced && !cad.selection) cad.viewer?.view("iso", viewClear()); });
+}
+
+async function faceSample() {
+  // A sample opens with the camera facing its sensing face (UI review 2026-12-14, 4.3 point 3; Unitree Dex1-1, MakerMods
+  // and WidowX 250 had opened from their backs): the camera only, nothing selected (the user's request of 2026-11-06).
+  // The face is the one its Library sensor's fit grows from (its seed facets, the first of a whole gripper's mesh), seen
+  // along their area-weighted normal, a whole gripper from the sample's camera (past the other finger); the whole part
+  // framed round its centre.  Whether it turned the camera.
+  const sample = cad.defaultFile ? cad.entry?.sample : null;
+  if (!sample?.faceFrom) return false;
+  const load = cad.seq.load;
+  if (!sample.seeds) {
+    try {
+      const answer = await fetch(sample.faceFrom);  // its Library sensor's fit, read for the face only
+      if (!answer.ok) return false;
+      const fit = await answer.json();
+      sample.seeds = (fit.request?.selection?.ops || []).filter(op => op.mode === "add" && Number.isInteger(op.seed_facet)).map(op => op.seed_facet);
+    } catch (error) {
+      return false;
+    }
+  }
+  if (load !== cad.seq.load || cad.selection || cad.facetMismatch || !cad.viewer || !cad.parsed || !cad.inspect) return false;
+  const positions = cad.parsed.positions; const scale = cad.inspect.mesh.scale_to_mm || 1;
+  const facets = positions.length / 9;
+  const normal = [0, 0, 0];
+  for (const facet of sample.seeds) {
+    if (!(facet >= 0 && facet < facets)) continue;
+    const p = [0, 1, 2].map(v => [0, 1, 2].map(k => positions[9 * facet + 3 * v + k]));
+    const u = [0, 1, 2].map(k => p[1][k] - p[0][k]); const w = [0, 1, 2].map(k => p[2][k] - p[0][k]);
+    normal[0] += u[1] * w[2] - u[2] * w[1]; normal[1] += u[2] * w[0] - u[0] * w[2]; normal[2] += u[0] * w[1] - u[1] * w[0];
+  }
+  // A finger alone: its face's normal turned about 20° toward the corner the 3D view's Fit looks from (viewer.js's iso),
+  // so the part reads in depth and its face still faces the camera.
+  const length = Math.hypot(...normal);
+  if (!sample.camera && !(length > 0)) return false;
+  const iso = [-0.62, -0.55, 0.56].map(value => value / Math.hypot(-0.62, -0.55, 0.56));
+  const n = normal.map(value => value / (length || 1));
+  const along = iso.reduce((total, value, k) => total + value * n[k], 0);
+  const side = iso.map((value, k) => value - along * n[k]); const sideLength = Math.hypot(...side);
+  const direction = sample.camera || (sideLength > 1e-6 ? n.map((value, k) => value + 0.36 * side[k] / sideLength) : n);
+  const low = [Infinity, Infinity, Infinity]; const high = [-Infinity, -Infinity, -Infinity];
+  for (let index = 0; index < positions.length; index += 1) {
+    const k = index % 3; const value = positions[index] * scale;
+    if (value < low[k]) low[k] = value;
+    if (value > high[k]) high[k] = value;
+  }
+  const centre = [0, 1, 2].map(k => (low[k] + high[k]) / 2);
+  cad.viewer.lookAt(centre, direction, 0.5 * Math.hypot(...[0, 1, 2].map(k => high[k] - low[k])), viewClear());
+  return true;
 }
 
 function sampleView() {
@@ -3140,8 +3667,8 @@ function renderSamples() {
 
 function wireSamples() {
   // A tile's drag carries its id (SAMPLE_TYPE) to the 3D view's drop (wire); a press (a click, Enter, Space, a tap: who
-  // cannot drag) loads it here, the 3D view brought into sight when less than half of it is (the guide above it on a
-  // phone).
+  // cannot drag) loads it here, the 3D view brought into sight at once when none of it shows (the guide above it on a
+  // phone; viewOffScreen).
   document.querySelectorAll("#samplePalette [data-sample]").forEach(tile => {
     tile.addEventListener("dragstart", event => {
       event.dataTransfer.setData(SAMPLE_TYPE, tile.dataset.sample);
@@ -3150,9 +3677,7 @@ function wireSamples() {
     tile.addEventListener("dragend", () => $("cadView").classList.remove("is-dropping"));
     tile.addEventListener("click", () => {
       loadSample(tile.dataset.sample);
-      const view = $("cadView").getBoundingClientRect();
-      const seen = Math.min(view.bottom, window.innerHeight) - Math.max(view.top, 0);
-      if (seen < view.height / 2) $("cadWorkspace").scrollIntoView({behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+      if (viewOffScreen()) $("cadWorkspace").scrollIntoView({behavior: "auto", block: "start"});
     });
   });
   document.querySelector("#samplePalette .sample-grid")?.addEventListener("focusin", revealTile);
@@ -3183,23 +3708,42 @@ function updateProbe() {
   $("cadProbeOut").textContent = point ? point.map(value => value.toFixed(1)).join(",") : "";
 }
 
+// On a narrow screen the tools and the camera each fold into one button (gen.html .cad-fold; styles.css shows the buttons
+// and hides the closed groups there only): a button opens or closes its group; a choice in it, a touch on the part or
+// Escape closes it again, so the part stays in sight.
+function wireFolds(wrap) {
+  const folds = [["cadToolsFold", "cadViewTools", "is-tools-open"], ["cadViewsFold", "cadViews", "is-views-open"]];
+  const show = (button, name, open) => { wrap.classList.toggle(name, open); button.setAttribute("aria-expanded", String(open)); };
+  folds.forEach(([id, group, name]) => {
+    const button = $(id);
+    button.addEventListener("click", () => show(button, name, !wrap.classList.contains(name)));
+    $(group).addEventListener("click", event => { if (event.target.closest("button, input")) show(button, name, false); });
+    $(group).addEventListener("keydown", event => { if (event.key === "Escape" && wrap.classList.contains(name)) { show(button, name, false); button.focus(); } });
+  });
+  $("cadView").addEventListener("pointerdown", () => folds.forEach(([id, , name]) => show($(id), name, false)));
+}
+
 // -- wiring ------------------------------------------------------------------------------------
 
 function wire() {
   document.querySelectorAll('input[name="appMode"]').forEach(input => input.addEventListener("change", () => setMode(input.value)));
-  window.addEventListener("hashchange", () => setMode(location.hash === "#rect" ? "rect" : "cad", {fromHash: true}));
+  window.addEventListener("hashchange", () => { const mode = hashMode(); if (mode) setMode(mode, {fromHash: true}); });
   $("cadFile").addEventListener("change", event => { loadFile(event.target.files[0]); event.target.value = ""; });
   const view = $("cadView");
   // The Base edge tool's hover, the border editor's double click (a corner added) and keys (Delete, undo / redo).
+  window.addEventListener("beforeunload", onBeforeUnload);
   view.addEventListener("pointermove", onViewPointerMove);
-  view.addEventListener("pointerleave", () => { hoverAt = null; hoverEdge(null); });
+  view.addEventListener("pointerleave", () => { hoverAt = null; hoverEdge(null); setHint(null); });
+  view.addEventListener("pointerdown", () => { hoverAt = null; setHint(null); });  // a press: the click's answer or a turn, no hint over it
   view.addEventListener("dblclick", onViewDoubleClick);
   view.addEventListener("keydown", onViewKey);
-  document.querySelectorAll('input[name="cadTool"]').forEach(input => input.addEventListener("change", () => hoverEdge(null)));
+  view.addEventListener("blur", endFaceKeys);
+  document.querySelectorAll('input[name="cadTool"]').forEach(input => input.addEventListener("change", () => { hoverEdge(null); setHint(null); }));
   defaultHelp = helpText();
   $("cadHelp").textContent = defaultHelp;
   $("cadCustomize").addEventListener("toggle", onCustomizeToggle);
   $("cadQuickGenerate").addEventListener("click", oneStep);
+  $("cadQuickGenerate").addEventListener("blur", () => renderState());
   $("cadShrink").addEventListener("click", shrinkToFit);
   $("cadStrainLimit").addEventListener("change", onTierChange);
   $("guideCustomize").addEventListener("click", () => {
@@ -3217,6 +3761,9 @@ function wire() {
   // 2026-11-06: the menu on its left, where a tile dragged from the guide comes in, had refused it); the frame lit until
   // the drag leaves the window, not as it crosses from the view to a tool.
   const wrap = view.closest(".cad-view-wrap") || view;
+  // The wheel over the 3D view scrolls the page; Ctrl or ⌘ with it (a trackpad's pinch too) zooms (UI review 2026-12-14,
+  // 4.6: visitors took the page for stuck).  Caught on the way down, before the view's own wheel zoom (viewer.js).
+  wrap.addEventListener("wheel", event => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); }, {capture: true, passive: true});
   wrap.addEventListener("dragover", event => { event.preventDefault(); view.classList.add("is-dropping"); });
   wrap.addEventListener("dragleave", event => { if (!wrap.contains(event.relatedTarget)) view.classList.remove("is-dropping"); });
   wrap.addEventListener("drop", event => {
@@ -3228,6 +3775,7 @@ function wire() {
     else loadFile(event.dataTransfer?.files?.[0]);
   });
   wireSamples();
+  wireFolds(wrap);
   $("cadUnit").addEventListener("change", () => { cad.facetMismatch = false; resetFit(); inspectMesh(); });
   $("cadPreset").addEventListener("change", syncAngles);
   ["cadThetaD", "cadThetaC", "cadMinRadius"].forEach(id => $(id).addEventListener("input", () => { $("cadPreset").value = "custom"; syncAngles(); }));
@@ -3240,7 +3788,7 @@ function wire() {
   ["cadMaxColumns", "cadMaxRows"].forEach(id => $(id).addEventListener("input", () => { $(id).dataset.edited = "true"; }));
   $("cadConfig").addEventListener("change", onConfigChange);
   $("cadConfig").addEventListener("input", onConfigChange);
-  $("cadFit").addEventListener("click", runFit);
+  $("cadFit").addEventListener("click", () => runFit({reveal: true}));  // a press: the view brought back only when none of it shows (UI review 4.6)
   $("cadGenerate").addEventListener("click", generate);
   document.querySelectorAll("[data-cad-view]").forEach(button => button.addEventListener("click", () => {
     if (!cad.viewer || !cad.inspect) return;
@@ -3252,6 +3800,8 @@ function wire() {
   $("cadSaveCsv").addEventListener("click", () => download("csv"));
   $("cadSaveWrap").addEventListener("click", () => download("wrap"));
   $("cadSaveSim").addEventListener("click", () => download("sim"));
+  // The same five under Downloads > More files (UI review 2026-12-14, 4.6): each clicks its twin above.
+  document.querySelectorAll("[data-cad-save]").forEach(button => button.addEventListener("click", () => $(button.dataset.cadSave).click()));
   $("cadProbe").addEventListener("input", updateProbe);
   $("cadPick").addEventListener("change", event => pickSurface(event.target.value));
   document.querySelectorAll("[data-go]").forEach(button => button.addEventListener("click", () => goTo($(button.dataset.go))));
@@ -3261,6 +3811,7 @@ function wire() {
   window.addEventListener("resize", followScroll);
   document.addEventListener("fpc:result", onResult);
   document.addEventListener("fpc:cleared", onCleared);
+  document.addEventListener("fpc:exported", onExported);
   new MutationObserver(onStaleChange).observe($("workbench"), {attributes: true, attributeFilter: ["class"]});
   // The sensor on the part (7b): its modes and Reset view; drawn again in the look chosen (app.js setLook: body[data-look]).
   document.querySelectorAll("[data-on-part-mode]").forEach(button => button.addEventListener("click", () => setOnPartMode(button.dataset.onPartMode)));
@@ -3277,4 +3828,4 @@ syncAngles();
 syncObjective();
 syncContainment();
 renderBorderBar();
-setMode(location.hash === "#rect" ? "rect" : "cad", {fromHash: true});
+setMode(hashMode() || "cad", {fromHash: true});

@@ -79,7 +79,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-from rp import check, summary, unfold  # noqa: E402
+from rp import check, leave_freely, summary, unfold  # noqa: E402
 
 # The server's root; the generator's page is gen.html there since the user's decision of 2026-11-16 (the Library first).
 URL = f"http://127.0.0.1:{PORT}/"
@@ -691,7 +691,7 @@ def fit_header(page):
 
 def ui_page(browser, width=1440, height=900):
     """A page that records the console, the fit requests' headers and the map replies."""
-    page = browser.new_page(viewport={"width": width, "height": height})
+    page = leave_freely(browser.new_page(viewport={"width": width, "height": height}))
     page.logs = []
     page.maps = []
     # Without CAD mode's default part (the checks were written before it): its request answered 404, its console line dropped.
@@ -926,7 +926,7 @@ def ui_soft(browser):
           page.input_value("#cadContainment") == "field" and page.is_disabled("#cadContainment") and page.locator("#cadTemplate").count() == 0
           and not page.is_disabled("#cadRowSides") and page.input_value("#cadRowSides") == "both"
           and "Your border" in page.inner_text("#cadConfigHint"), page.inner_text("#cadConfigHint")[-200:])
-    check("ui soft: the list now offers the border's edges, ranked", page.inner_text("#cadSides").count("Border edge") >= 4 and s["edges"][0] == s["default_edge"], page.inner_text("#cadSides"))
+    check("ui soft: the list now offers the border's edges, ranked", page.inner_text("#cadSides").count("Side ") >= 4 and "Border edge" not in page.inner_text("#cadSides") and s["edges"][0] == s["default_edge"], page.inner_text("#cadSides"))
     # An edge dragged parallel: its neighbours keep their lines.
     before = uv
     edge = handle_at(page, "edge", 0)
@@ -989,7 +989,7 @@ def ui_soft(browser):
     header = fit_header(page)
     check(f"ui soft: border edge {choice} chosen: sent as base {{border_edge: {choice}}}; the proposal's exit is that edge",
           header.get("base") == {"border_edge": choice} and s["proposal"]["base_side"] == choice and s["proposal"]["base_kind"] == "border"
-          and f"border edge {choice}" in page.inner_text("#cadFlatCaption"), (header.get("base"), s["proposal"]))
+          and f"side {choice} (the tail exit)" in page.inner_text("#cadFlatCaption"), (header.get("base"), s["proposal"]))
     # Generate keeps the border: the build's map has the record, in the verification table.
     page.click("#cadGenerate")
     wait_until(page, "() => { const s = JSON.parse(document.getElementById('cadState').textContent); return s.busy.length === 0 && s.pending_build === null && (s.verification !== null || s.map_error !== null); }", 240)

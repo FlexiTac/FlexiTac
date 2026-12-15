@@ -403,7 +403,8 @@ shapes and scene, `web/vendor/ufactory-g1/` and `web/library/`).
   "A placed sensor").
 - `library_sim.py`: writes each Library sensor's simulation config,
   `web/library/sim/<id>.json` (2026-11-26; `surface/simulation.py`,
-  `rss-flexitac-sensor/v1`, what RoboSimStudio loads as
+  `rss-flexitac-sensor/v2` since 2026-11-28, every taxel's centre and
+  normal, what RoboSimStudio loads as
   `rss.flexitac(sensor="<file>")`): it sends the sensor's fit request
   through `surface.api.fit`, checks the build id is the Library's, maps it
   onto the part and writes the map's simulation document under the

@@ -6,7 +6,8 @@
 // before), their query and hash kept, before anything paints (the pages' CSP allows no inline script, hence a file;
 // meanwhile the page is hidden, its background alone painted, and library.js does nothing on it):
 // - on the Library (./), a generator's address of before: a query naming one of GEN_KEYS (./?part=<id>, ./?sample=<id>,
-//   ?debug) or a hash of GEN_HASHES (#rect, Rectangular; #cad, Gen by Surface as written before 2026-10-30; the
+//   ?debug; face, edge and set, the design the generator keeps in its address since 2026-12-14, and lang, its order
+//   settings' language, are its keys too) or a hash of GEN_HASHES (#rect, Rectangular; #cad, Gen by Surface as written before 2026-10-30; the
 //   generator's own anchors, its design checks' links #drc-row, #drc-column and #maskNote) goes to gen.html with the
 //   same query and hash;
 // - library.html (the Library's address before 2026-11-16) goes to ./ with the same query and hash (library.html#<id>
@@ -24,7 +25,7 @@
 "use strict";
 
 (() => {
-  const GEN_KEYS = ["part", "sample", "debug"];
+  const GEN_KEYS = ["part", "sample", "debug", "face", "edge", "set", "lang"];
   const GEN_HASHES = ["#rect", "#cad", "#maskNote", "#drc-row", "#drc-column"];
   const root = document.documentElement;
   const page = document.querySelector('meta[name="flexitac-page"]')?.content;

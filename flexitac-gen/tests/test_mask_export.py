@@ -75,24 +75,24 @@ TRIANGLE = [[10 - row, 10] for row in range(10)]
 # headers, taxels.csv, pinout.csv and the previews hold.
 DIGESTS = {
     "triangle": (
-        "efc375aba144c8386d86a116f9011c0c75adfaab1081715a083979a7f383534a",
-        "d5d343d7f215da6612559561c0d8228710af7fa130e300fe5d35db8fd6cf66e6",
-        "b6a648ad1a46f50bfcd7f5643edd65cae7dee4b82d5065e44f27b78b5c31311a",
+        "557ffd65d1a97a98fdaeb7fb08c98a495771b93de5255197a674efe0bd945ed6",
+        "e38e14aa79220895f2a7691de9a9d98f98f151e0ef9e7abe4b8ebead9e2cf557",
+        "c2f096d975cb8c96df7ad0fbc652c07d49c6184e56d01b0360c59b3e5b6dbeab",
     ),
     "per-electrode windows": (
-        "30b405d052372a9426e89204ee161250f670791f3a996f22713311691ee2b8d4",
-        "81e9e40c9fceac0e2910231b5e434a15b2efa0dad951ace492f527e8e6b89aa7",
-        "dd30860d20ad2cbf366bf108c4b5abac589799d9c959907deb645c5686b6dbcf",
+        "5c0cbce63e26daa1a6cb601754dd0d71b144bfcaab8385f89f585688b86fd8f3",
+        "3cad8a8c293c6e87d73bc9f7f6d4b8917092a4bbc6a3daaffbede344310d0e62",
+        "3b02d9a35b8c7e9a55cfec568cbc6035fb85d1faa5a7bca5e521773424db68bc",
     ),
     "turned, columns on top": (
-        "300c0f6821ae77fef1134844255d41388543b4806b23e70a352d8210519a39c5",
-        "1bbb9b3f46eb7bc3094da12412ef325eccb306ab1c50989c7fa5ff9e9e9a53b0",
-        "11ee171a58152ad0ca6f493c1d8e69a601cd7c815a9995810d321ee3fbdf51aa",
+        "095c24e8175928dfd0ad0113a2d78a051a39e94ce75b1dfce36c6872dc59eb67",
+        "2ffaad2744806e0cd56e5e2f2e9cbfdc735e82de555e819d49f9e1bcbf1485d0",
+        "88af3bda1e8f43c1affb585673a5feb3459dfdf5528da080f98713830a791288",
     ),
     "opposite tails": (
-        "af1cad1c6e3c3de1bee1ae1e59947c486ce7feb09f21c2e262a45a5b8858af81",
-        "bca2acccf81c55c5f6123408b6574500d4939aee49dfbfb1977bae1bcb5ae6ac",
-        "0953f78e8e7ab044178164fa9c844f879ced5078bcb16a36f6e1832d365e8783",
+        "b786941c4f4e0e298ca44f6dba5274e7e1005ab9dae7113f26eb4b4df7439f23",
+        "9e783529d05c471f2076d283b1511ab7215c67bd6450f2e415ba0626c329718d",
+        "070b7233ce61ba2147f5a33e591e12da3b241b5255d9b808f41c9c0f4c4403d2",
     ),
 }
 

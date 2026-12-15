@@ -30,7 +30,7 @@ served here under /flexitac-gen/ on FPC_STATIC_PORT, default FPC_PORT + 1, as Gi
   is 3:1 above Open (16:10 beside it from 900 px), shown, its drawing contained and centred; Open's bottom in the
   window at 390 x 844 on every sensor's page and the Tapered tips page (#umi-tapers), at 360 x 740 on every gripper's sensor page,
   since the window of 2026-11-15 (a sheet, no header above the page) at 375 x 667, 360 x 740 and 320 x 640 on every
-  page too, and reported at every phone size (at 320 x 568 the tapered tips' below the first screen; the Short taper's the
+  page too (since the UI review of 2026-12-14, 7.4, there the Gerber pair's bottom, the primary action), and reported at every phone size (at 320 x 568 the tapered tips' below the first screen; the Short taper's the
   sample of two controls since 2026-11-16); since the pictures of
   2026-11-05 in both cases (CASES): with pictures (the picture and its Exploded | Assembled control inside the frame
   above Open, the picture contained and centred) and with none (the placeholder's drawing, as before); since the 3D
@@ -47,8 +47,8 @@ served here under /flexitac-gen/ on FPC_STATIC_PORT, default FPC_PORT + 1, as Gi
   picture (eager) with a
   grey "Exploded | Assembled" control under it (a group named View, two radios, never blue, no transition) that swaps
   the picture in place (the address, the history and the focus kept; the arrow keys too), the view kept across the
-  pitch, Shape and Tip width (the picture the new sensor's) and the Exploded one again on each page opened; the light
-  box light in the dark scheme too; no sideways scroll from 1440 to 320 px; a picture that does not load gives way to
+  pitch, Shape and Tip width (the picture the new sensor's) and the Exploded one again on each page opened; in the
+  dark scheme the pictures on the dark stage (UI review 2026-12-14, 8.1); no sideways scroll from 1440 to 320 px; a picture that does not load gives way to
   its placeholder (never a broken image or an empty box), the control kept while a view is left and gone once both
   failed, no console error but those files' 404s; with every sensor's 3D view set and with none (VIEW_CASES).
 - part_view (a sensor's page in 3D, the user's request of 2026-11-05: "lib 点进去具体的每个夹爪的时候, 那个图也做成可以三维
@@ -68,7 +68,7 @@ served here under /flexitac-gen/ on FPC_STATIC_PORT, default FPC_PORT + 1, as Gi
   request for the API, py/, Pyodide, backend.js or app.js, no console error; the UMI finger drawn after the gripper on
   the same page (one view, the stage's scene taken down) as on a page of its own; without WebGL, without
   DecompressionStream, its art a 404 or with Save-Data (no three.js then) the picture stays, no uncaught error; in the
-  dark scheme the view drawn in the picture's light box.
+  dark scheme the view drawn on the picture's dark stage.
   Its drag hint (2026-11-15): never shown while the view loads, shown once drawn, its size the view's, its sway, a right
   click leaving it, a drag begun on it turning the view and hiding it, hidden through 0, the keys, a double click and
   another pitch, shown again on another gripper's page; on Trossen WidowX AI's page from its card (hint_paths, the
@@ -105,7 +105,7 @@ served here under /flexitac-gen/ on FPC_STATIC_PORT, default FPC_PORT + 1, as Gi
   replaces the address (no history entry) with the card's sensor, that control focused; Back returns to the grid, the
   card focused; the Concave arc tip's page its Tip width alone, the Pointed tip's no control; a tip's id or part id
   opens its page directly, its window's X (its back link until 2026-11-15) going to the UMI shelf; the action blue only
-  on Open in Gen by Surface.
+  on the two Gerber ZIPs.
 - part_grid (2026-11-06): each gripper's card opens its 2 mm sensor's page, whose Pitch reaches its four pitches, the
   UMI shelf's Straight finger its 2 mm page with its four pitches, each shape's card its sensor's page with the card's
   axes of more than one choice, and every one of the sensors' pages (58 before the grippers of 2026-11-16..17) is
@@ -126,7 +126,7 @@ served here under /flexitac-gen/ on FPC_STATIC_PORT, default FPC_PORT + 1, as Gi
   closing it to the grid's place with the opener focused and no history entry added, a drag of the 3D view or of a
   selection released over the backdrop, a press on it released inside and a card double-clicked where the backdrop
   then lies keeping it; Back closing it, Forward opening it again; a window's address opened anew showing the Library
-  with the window over it; the blue only on Open; no console error; the window's history (window_history(), the review
+  with the window over it; the blue only on the Gerber ZIPs; no console error; the window's history (window_history(), the review
   of 2026-11-15: after an earlier page, a close request as Android's Back sends one, a cancel then its close, a shared
   link's close request, a pitch, an address typed over the window, Back, Forward and the X over two windows' entries, a
   reload's X: each close to its card focused with no entry added, the next Back the earlier page).  Screenshots:
@@ -207,7 +207,8 @@ import library_shots  # noqa: E402
 import library_write  # noqa: E402
 # The ordering's two rows of a sensor's window (2026-11-17; web/boards.js): each label, its value's text and its links
 # [href, download, target].
-BOARDS_GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db"
+BOARDS_GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv"
+BOARDS_DOCS = "https://flexitac.github.io/doc/get-started/customize/#order"
 BOARDS_FOLDER = "static/vendor/flexitac-reader/"
 ORDER_ROWS = """() => [...document.querySelectorAll('#libDetail .lib-order dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent,
   [...dt.nextElementSibling.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.getAttribute('download'), a.getAttribute('target')])])"""
@@ -263,9 +264,30 @@ SHORT_TAPER = next(card["default"] for family in ENTRIES["families"].values() fo
 
 
 def pitch_range(part):
-    """A gripper card's first grey line: its pitches' range ('1 to 3 mm', '1 to 2.5 mm')."""
+    """A part's pitches' range as its card writes it since the UI review of 2026-12-14, 7.2 ('1–3 mm', '1–2.5 mm')."""
     pitches = sorted(ENTRIES["variants"][key]["pitch_mm"] for key in ENTRIES["parts"][part]["variants"])
-    return f"{pitches[0]:g} mm" if pitches[0] == pitches[-1] else f"{pitches[0]:g} to {pitches[-1]:g} mm"
+    return f"{pitches[0]:g} mm" if pitches[0] == pitches[-1] else f"{pitches[0]:g}–{pitches[-1]:g} mm"
+
+
+# A gripper card's grey lines since the UI review of 2026-12-14 (7.2): its maker from entries.json, short (no
+# parenthesis; two long names abbreviated), a hand's followed by ' · hand' (its picture's "open hand"), then 'Pick your
+# pitch · <range>'.  A shelved part's own card (the straight finger) its finger in place of the maker.
+SHORT_MAKERS = {"Carnegie Mellon University": "CMU", "Toyota Motor Corporation": "Toyota"}
+
+
+def card_lines(part, shelved=False):
+    record = ENTRIES["parts"][part]
+    maker = re.sub(r" \([^)]*\)", "", record["maker"])
+    hand = "open hand" in ((ENTRIES["variants"][record["default"]].get("image") or {}).get("alt") or "")
+    second = record["finger"][:1].upper() + record["finger"][1:] if shelved else SHORT_MAKERS.get(maker, maker) + (" · hand" if hand else "")
+    return [second, f"Pick your pitch · {pitch_range(part)}"]
+
+
+def shape_lines(card):
+    """A UMI shape card's grey lines (7.2): its taper's length, then what its page picks and the tip widths' range."""
+    tips = sorted(float(choice["value"]) for axis in card["axes"] if axis["key"] == "tip_mm" for choice in axis["choices"])
+    last = f"{card['lines'][1]} · {tips[0]:g}–{tips[-1]:g} mm" if len(tips) > 1 else " · ".join(card["lines"])
+    return [f"{card['h_mm']} mm taper", last]
 
 
 # The phones of the first-screen check (part_first_screen): Open in the first screen at 390 x 844 on every page, at
@@ -503,7 +525,8 @@ FIRST_SCREEN = """() => { const box = node => { const r = node.getBoundingClient
           meet: drawing.getAttribute('preserveAspectRatio'), visible: shot.checkVisibility() && drawing.checkVisibility(), fitted,
           loaded: pictured ? drawing.complete && drawing.naturalWidth > 0 : null, view: view ? box(view) : null, children: shot.children.length,
           screen: innerHeight, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          inner: (body => body.scrollWidth - body.clientWidth)(document.getElementById('libWindowBody'))}; }"""
+          inner: (body => body.scrollWidth - body.clientWidth)(document.getElementById('libWindowBody')),
+          gerbers: [...document.querySelectorAll('#libDetail .lib-primary .lib-pill')].filter(n => !n.disabled && n.checkVisibility()).map(box)}; }"""
 # A sensor's page's 3D view drawn over its picture (its host and canvas shown).
 LIVE_SHOWN = """() => { const host = document.querySelector('#libDetail .lib-live'); const canvas = host && host.querySelector('canvas');
   return Boolean(canvas) && host.checkVisibility({visibilityProperty: true}) && canvas.checkVisibility({visibilityProperty: true}); }"""
@@ -547,6 +570,10 @@ FILLS = r"""() => { const parse = s => { const m = s && s.match(/rgba?\(([^)]+)\
 # Since the user's decisions of 2026-11-15 and 2026-11-16 the showcase card's Design your own (on the grid, and under a
 # window over it) is the action blue's second use, beside Open in Gen by Surface (both lead to Gen by Surface).
 DESIGN_BLUE = "a.lib-pill.lib-design"
+# Since the review of 2026-12-14 (7.4, D3) a sensor's window's blue is its two Gerber ZIPs (the primary pair under the
+# pitch, links on the static site, buttons under app.py), Open in Gen by Surface grey after them.
+GERBERS = """() => [...document.querySelectorAll('#libDetail .lib-primary .lib-pill')].filter(n => !n.disabled && n.checkVisibility())
+  .map(n => n.tagName.toLowerCase() + '.' + n.className.split(' ').join('.'))"""
 
 
 def blues(page, *rest):
@@ -598,7 +625,7 @@ def part_layout(browser):
                      for part in SHELVES]
     shapes_of = {part: [card for name in FAMILIES_OF[part] for card in ENTRIES["families"][name]["cards"]] for part in SHELVES}
     expected_cards = [{"id": f"gripper-{part}", "href": f"#{ENTRIES['parts'][part]['default']}", "variant": ENTRIES["parts"][part]["default"],
-                       "name": ENTRIES["parts"][part]["title"], "lines": [pitch_range(part), "Pick your pitch"]} for part in CARDED]
+                       "name": ENTRIES["parts"][part]["title"], "lines": card_lines(part)} for part in CARDED]
     rows_of, sizes_of, text_of, shelf_text_of, shelf_rows_of = {}, {}, {}, {}, {}
     for width in WIDTHS:
         page.set_viewport_size({"width": width, "height": 900}); page.wait_for_timeout(120)
@@ -623,12 +650,17 @@ def part_layout(browser):
         # every gripper's and every UMI card's, one size.
         sizes_of[width] = (sorted({(round(card["width"], 1), tuple(card["shot"])) for card in cards}),
                            sorted({(width_, tuple(shot)) for row in layout["rows"] for width_, shot in zip(row["widths"], row["shots"])}))
-        text_of[width] = [(card["name"], card["lineRows"], card["past"]) for card in cards if any(rows != 1 for rows in card["lineRows"]) or card["past"] > 0.5]
+        # Since the UI review of 2026-12-14 (7.2: the maker, 'Pick your pitch · 1–3 mm', 12 px below 1280 px) one line each
+        # from 900 px; below, at most two (a phone's third line wraps before its range), none past the card.
+        text_of[width] = [(card["name"], card["lineRows"], card["past"]) for card in cards
+                          if any(rows > (1 if width >= 900 else 2) for rows in card["lineRows"]) or card["past"] > 0.5]
         # The UMI shelf's cards (2026-11-16): each one's name and grey lines on one line each from 900 px; below, at most
         # two lines each (balanced: 'Concave / arc tip', 'Pick shape / and width', as the grippers' 'Franka / Hand'), never
         # past the card's box: four to a row from 735 px since the user's request of that day (the grippers' 150 to 190 px
         # cards; three to a row, from its review that day, had kept them on one line from 735 px), two on a phone.
-        most = 1 if width >= 900 else 2
+        # (Since the UI review of 2026-12-14, 7.2, 'Pick your tip width · 5.8–21.8 mm' one line from 1280 px; below, at most
+        # two, three at 320 px.)
+        most = 1 if width >= 1280 else 2 if width >= 360 else 3
         shelf_text_of[width] = [(row["id"], name, rows, past) for row in layout["rows"] for name, rows, past in zip(row["names"], row["lineRows"], row["past"])
                                 if any(n > most for n in rows) or past > 0.5]
         # The review of 2026-11-05: the grippers' section as far from the UMI shelf's heading (its cards' 28 px and the
@@ -639,17 +671,19 @@ def part_layout(browser):
         if width == 1440:
             # (Since 2026-11-12 the showcase's one card comes first, in a section of its own: showcase_checks part_page.)
             check("layout: no tile and no 'Start here.'; the showcase's card, the grippers' section, then the UMI finger's shelf",
-                  layout["tiles"] == 0 and layout["order"] == ["lib-showcased", "grippers"] + [f"shelf-{part}" for part in SHELVES]
+                  layout["tiles"] == 0 and layout["order"] == ["lib-showcased", "grippers"] + [f"shelf-{part}" for part in SHELVES] + ["own"]
                   and not page.query_selector("#shelf-start"), (layout["tiles"], layout["order"]))
             check("layout: the UMI shelf one card per finger shape: the straight finger's (its 2 mm sensor), then each shape's card (its sensor), "
                   "in the family's order", [(row["id"], row["cards"]) for row in layout["rows"]] == expected_rows, [(row["id"], row["cards"]) for row in layout["rows"]])
             got = [{key: card[key] for key in ("id", "href", "variant", "name", "lines")} for card in cards]
             check("layout: the grippers' section a card per gripper in the parts' order (gripper-<part>, opening its 2 mm sensor, its name, "
-                  "'1 to 3 mm' (its own range) and 'Pick your pitch'), no badge line",
+                  "its maker ('LeRobot SO-101', 'CMU · hand') and 'Pick your pitch · 1–3 mm' (its own range; UI review 2026-12-14, 7.2)), no badge line",
                   got == expected_cards and layout["grid"]["badges"] == 0 and len(got) == len(CARDED) and got[0]["id"] == "gripper-leflexitac"
-                  and {card["name"]: card["lines"][0] for card in got}.get("Franka Hand") == "1 to 2.5 mm"
-                  and {card["name"]: card["lines"][0] for card in got}.get("YUBI Gripper") == "1 to 2.5 mm"
-                  and {card["name"]: card["lines"][0] for card in got}.get("Unitree Dex3-1") == "1 to 2.5 mm",
+                  and got[0]["lines"] == ["LeRobot SO-101", "Pick your pitch · 1–3 mm"]
+                  and {card["name"]: card["lines"][1] for card in got}.get("Franka Hand") == "Pick your pitch · 1–2.5 mm"
+                  and {card["name"]: card["lines"][0] for card in got}.get("YUBI Gripper") == "Toyota"
+                  and {card["name"]: card["lines"][0] for card in got}.get("LEAP Hand") == "CMU · hand"
+                  and {card["name"]: card["lines"][0] for card in got}.get("Unitree Dex3-1") == "Unitree Robotics · hand",
                   [(one, other) for one, other in zip(got, expected_cards) if one != other][:2] or got[:2])
             headings = {row["id"]: row["heading"] for row in layout["rows"]}
             headings["grippers"] = layout["grid"]["heading"]
@@ -670,12 +704,12 @@ def part_layout(browser):
             # Each card of the UMI shelf named by its shape, its two grey lines in the grippers' cards' style (the straight
             # finger's its range and 'Pick your pitch', each shape's card its own), opening its sensor's page; the
             # straight finger's card no grid id (its place is the shelf's), each shape's card its key.
-            expected_cards_of = {f"shelf-{part}": [(ENTRIES["parts"][part]["card"], [pitch_range(part), "Pick your pitch"], f"#{ENTRIES['parts'][part]['default']}", None)]
-                                 + [(card["title"], card["lines"], f"#{card['default']}", card["key"]) for card in shapes_of[part]] for part in SHELVES}
+            expected_cards_of = {f"shelf-{part}": [(ENTRIES["parts"][part]["card"], card_lines(part, True), f"#{ENTRIES['parts'][part]['default']}", None)]
+                                 + [(card["title"], shape_lines(card), f"#{card['default']}", card["key"]) for card in shapes_of[part]] for part in SHELVES}
             got_cards_of = {row["id"]: list(zip(row["names"], row["lines"], row["hrefs"], row["shapes"])) for row in layout["rows"]}
-            check("layout: the UMI shelf's cards: 'Straight finger' ('1 to 3 mm', 'Pick your pitch'), then 'Short taper' ('5.8 to 21.8 mm', "
-                  "'Pick shape and width'), 'Convex arc tip', 'Trapezoid tip', 'Concave arc tip' ('Pick your tip width') and 'Pointed tip' "
-                  "('2 mm tip', '2 mm pitch'), each opening its sensor's page",
+            check("layout: the UMI shelf's cards: 'Straight finger' ('Soft fin-ray finger', 'Pick your pitch · 1–3 mm'), then 'Short taper' ('40 mm taper', "
+                  "'Pick shape and width · 5.8–21.8 mm'), 'Convex arc tip', 'Trapezoid tip', 'Concave arc tip' ('75 mm taper', 'Pick your tip width · 5.8–21.8 mm') "
+                  "and 'Pointed tip' ('50 mm taper', '2 mm tip · 2 mm pitch'), each opening its sensor's page (UI review 2026-12-14, 7.2)",
                   got_cards_of == expected_cards_of and [name for name, *_ in got_cards_of["shelf-umi-finray"]]
                   == ["Straight finger", "Short taper", "Convex arc tip", "Trapezoid tip", "Concave arc tip", "Pointed tip"]
                   and all(card_id is None for row in layout["rows"] for card_id in row["ids"]),
@@ -688,6 +722,19 @@ def part_layout(browser):
             # so their names lined up).
             badges = {row["id"]: row["badges"] for row in layout["rows"]}
             check("layout 1440: no badge line on the UMI shelf's cards", all(badge is None for found in badges.values() for badge in found), badges)
+            # The last shelf (the UI review of 2026-12-14, 7.3): its two-part heading, then the two ways to the generator,
+            # each its name, one line and where it goes, its 56 px below the UMI shelf's last row as the shelves'.
+            own = page.evaluate("""() => { const shelf = document.getElementById('own'); if (!shelf) return null;
+              const last = Math.max(...[...document.querySelectorAll('#libShelves .lib-card')].map(card => card.getBoundingClientRect().bottom));
+              return {heading: [shelf.querySelector('h3 strong').textContent, shelf.querySelector('h3 span').textContent.replace(/\\u00a0/g, ' ')],
+                gap: Math.round(shelf.querySelector('h3').getBoundingClientRect().top - last),
+                ways: [...shelf.querySelectorAll('a.lib-own')].map(a => [a.getAttribute('href'), ...[...a.children].map(n => n.textContent),
+                  getComputedStyle(a.querySelector('.lib-own-go'), '::after').content, getComputedStyle(a.querySelector('.lib-own-pic')).backgroundImage.startsWith('url("data:image/svg+xml')])}; }""")
+            check("layout: the last shelf 'Your own. Any gripper, or a flat pad.': 'Your gripper' (Gen by Surface, gen.html) and 'A flat pad' "
+                  "(Rectangular, gen.html#rect), each with its drawing, its line and its arrow; 56 px below the UMI shelf's last row",
+                  own == {"heading": ["Your own.", "Any gripper, or a flat pad."], "gap": 56,
+                          "ways": [["gen.html", "", "Your gripperLoad its STL, click the face, generate", "Gen by Surface", '"\u00a0\u203a" / ""', True],
+                                   ["gen.html#rect", "", "A flat padType rows, columns and pitch", "Rectangular", '"\u00a0\u203a" / ""', True]]}, own)
             page.screenshot(path=f"{SHOTS}/library_grid_1440.png")
         if width == 390:
             page.screenshot(path=f"{SHOTS}/library_grid_390.png")
@@ -701,9 +748,9 @@ def part_layout(browser):
     check("layout: at every width from 1440 to 320 px each UMI shelf's card a gripper's card's size, its width and its picture's box (one size "
           f"for all {len(CARDED) + 6}; the user's request of 2026-11-16: the shelf's cards had been a third of the row)",
           all(len(grid) == 1 and umi == grid for grid, umi in sizes_of.values()), {width: sizes for width, sizes in sizes_of.items() if width in (1440, 1100, 768, 390)})
-    check("layout: from 1440 to 320 px every grey line of a gripper's card on one line, no text past its card's box",
+    check("layout: from 1440 to 900 px every grey line of a gripper's card on one line, at most two below, no text past its card's box",
           not any(text_of.values()), {width: found for width, found in text_of.items() if found})
-    check("layout: from 1440 to 900 px each name and grey line of the UMI shelf's cards on one line; below, at most two, none past its card",
+    check("layout: from 1440 to 1280 px each name and grey line of the UMI shelf's cards on one line; below, at most two (three at 320 px), none past its card",
           not any(shelf_text_of.values()), {width: found for width, found in shelf_text_of.items() if found})
     # Tabbed to from the grippers' last card, each of the UMI shelf's six cards whole in the window (the review of
     # 2026-11-06: a browser scrolls a focused element into view only when none of it shows, so at 390 px the 1.5 mm and
@@ -766,9 +813,9 @@ def part_layout(browser):
     # arrows: a list of the three steps, an arrow (hidden from screen readers) after each but the last, 21 px (19 px below
     # 1100 px, 17 px on a phone), one line from 1280 px, at most two from 735 px and three below.
     words = ["Pre\u2011generated examples", "Download Gerbers", "Send to fab"]
-    check("layout: the title's line the three steps as a list, a grey arrow after the first two, 21 px (19 px below 1100 px, 17 px below 735 px)",
+    check("layout: the title's line the three steps as a list, a grey arrow after the first two, 19 px (15 px below 735 px; UI review 2026-12-14 7.1)",
           all(hero["tag"] == "OL" and hero["words"] == words and [("\u2192" in arrow) for arrow in hero["arrows"]] == [True, True, False]
-              and hero["size"] == ("21px" if width >= 1100 else "19px" if width >= 735 else "17px") for width, hero in heroes.items())
+              and hero["size"] == ("19px" if width >= 735 else "15px") for width, hero in heroes.items())
           and heroes[1440]["arrow"] in ("rgb(134, 134, 139)", "rgb(142, 142, 147)"),
           {width: {k: hero[k] for k in ("tag", "words", "arrows", "arrow", "size")} for width, hero in list(heroes.items())[:1] + list(heroes.items())[-1:]})
     check("layout: the title's line one line from 1280 px, at most two from 735 px, at most three below",
@@ -920,7 +967,7 @@ def part_routes(browser):
           "Open in Gen by Surface at gen.html?part=<id>",
           shown["hash"] == "#widowx-250-2mm" and shown["detail"] and not shown["grid"] and shown["y"] == before["y"] and shown["top"] == 0
           and focus["id"] == "libDetailTitle"
-          and shown["title"] == "WidowX 250" and shown["open"] == "gen.html?part=widowx-250-2mm" and shown["checked"] == "widowx-250-2mm"
+          and shown["title"] == "WidowX 250, 2 mm" and shown["open"] == "gen.html?part=widowx-250-2mm" and shown["checked"] == "widowx-250-2mm"
           and shown["history"] == before["history"] + 1 and shown["tab"] == "WidowX 250, 2 mm · Library · FlexiTac-Gen", (shown, focus))
     page.click(".lib-seg label:has(input[value='widowx-250-1mm'])"); page.wait_for_timeout(150)
     fine = page.evaluate(VIEW)
@@ -928,25 +975,38 @@ def part_routes(browser):
           fine["hash"] == "#widowx-250-1mm" and fine["history"] == shown["history"] and fine["checked"] == "widowx-250-1mm"
           and fine["tab"] == "WidowX 250, 1 mm · Library · FlexiTac-Gen", fine)
     facts = page.inner_text(".lib-facts")
-    check("routes: the page's facts (26 rows × 27 columns · 664 taxels, 1 mm · fill 0.50, the field, the tails, the build; no Reader row since "
-          "2026-11-17)", "26 rows × 27 columns · 664 taxels" in facts and "1 mm · fill 0.50" in facts and "surface-26x27-7112a7cc7ced" in facts
-          and "Reader" not in facts and "tail pin" not in facts, facts)
+    files = page.inner_text("#libDetail .lib-files")
+    # In a buyer's words since the review of 2026-12-14 (7.4): no fill, Field or Build; the build id the files' start.
+    check("routes: the page's facts (Sensor '664 taxels · 26 × 27 · 1 mm apart', Sensing area, Tails 'both the same length'; no Reader row since "
+          "2026-11-17, no fill or build) and under the Gerbers 'Files start with surface-26x27-7112a7cc7ced'",
+          "664 taxels · 26 × 27 · 1 mm apart" in facts and "Sensing area" in facts and "both the same length" in facts
+          and "fill" not in facts and "surface-" not in facts and files == "Files start with surface-26x27-7112a7cc7ced"
+          and "Reader" not in facts and "tail pin" not in facts, (facts, files))
     # The user's request of 2026-11-17 ("所有的card加上一条：ordering and fabrication：放上instruction link；reading board
     # download"): under the facts, the guide in a new tab and the board its lines take (26 x 27: the 32 x 32), its bundle
     # and its notice (web/boards.js).
     order = page.evaluate(ORDER_ROWS)
     named = page.get_attribute(".lib-board a[download]", "aria-label")
-    check("routes: under the facts, Ordering and fabrication (the FlexiTac fabrication guide, a new tab) and Reading board (26 x 27: "
+    check("routes: under the facts, Ordering and fabrication (the FlexiTac fabrication guide and the docs' How to order, build and read it, new tabs) and Reading board (26 x 27: "
           "'32 × 32 · ZIP, 93 kB · CC BY-NC 4.0', a no-break space before each dot, the bundle downloaded under its name and named in full to a "
           "screen reader, the notice in a new tab)",
-          order == [["Ordering and fabrication", "FlexiTac fabrication guide", [[BOARDS_GUIDE, None, "_blank"]]],
+          order == [["Ordering and fabrication", "FlexiTac fabrication guide\u00a0· How to order, build and read it",
+                     [[BOARDS_GUIDE, None, "_blank"], [BOARDS_DOCS, None, "_blank"]]],
                     ["Reading board", "32 × 32\u00a0· ZIP, 93 kB\u00a0· CC BY-NC 4.0", [[f"{BOARDS_FOLDER}FlexiTac_reading_board_32x32.zip", "FlexiTac_reading_board_32x32.zip", None],
                                                                                       [f"{BOARDS_FOLDER}NOTICE.md", None, "_blank"]]]]
           and named == "Reading board 32 × 32, ZIP, 93 kB", (order, named))
+    # UI review 2026-12-14, D6: under the 32 x 32 board its state in one small line, in the values' column; none under the 32 x 16.
+    note = page.evaluate("""() => { const node = document.querySelector('#libDetail .lib-board-note'); const dd = document.querySelector('#libDetail .lib-board');
+      return node && [node.textContent, Math.round(node.getBoundingClientRect().left) === Math.round(dd.getBoundingClientRect().left),
+                      node.getBoundingClientRect().top >= dd.getBoundingClientRect().bottom - 8, parseFloat(getComputedStyle(node).fontSize)]; }""")
+    check("routes: under the 32 x 32 board, its state as the docs give it ('In development: design files only, firmware not in the FlexiTac docs yet.'), "
+          "small, under the board in the values' column",
+          note == ["In development: design files only, firmware not in the FlexiTac docs yet.", True, True, 13], note)
     # (The page's pills: the grid's own, the showcase's Details since 2026-11-15, are under the window.)
-    widths = page.evaluate("() => [document.querySelector('.lib-open'), ...document.querySelectorAll('#libDetail .lib-pill')].map(n => n.getBoundingClientRect().width)")
-    check("routes: Open in Gen by Surface, the primary action, at least as wide as each download pill (1440 px)",
-          len(widths) == 3 and all(widths[0] >= width - 0.5 for width in widths[1:]), widths)
+    # Since the review of 2026-12-14 (7.4, D3) the two Gerber ZIPs are the primary pair (44 px, blue), Open grey (36 px).
+    widths = page.evaluate("() => [document.querySelector('.lib-open'), ...document.querySelectorAll('#libDetail .lib-pill')].map(n => n.getBoundingClientRect().height)")
+    check("routes: the two Gerber ZIPs the primary pair, 44 px tall, Open in Gen by Surface 36 px after them (1440 px)",
+          len(widths) == 3 and abs(widths[0] - 36) <= 0.5 and all(abs(width - 44) <= 0.5 for width in widths[1:]), widths)
     page.screenshot(path=f"{SHOTS}/library_detail_1440.png")
     # The second review of 2026-11-05: from 900 to 1279 px a sensor's page splits evenly, so at 900 px each fact is on
     # one line and at 1100 px the two download pills are side by side (at 7 to 5 the facts wrapped and the pills stacked);
@@ -960,7 +1020,7 @@ def part_routes(browser):
           const columns = [...document.querySelector('.lib-detail-body').children].map(n => Math.round(n.getBoundingClientRect().width));
           const left = node => Math.round(node.getBoundingClientRect().left); const body = document.getElementById('libWindowBody');
           return {columns, facts: [...document.querySelectorAll('.lib-facts dd')].map(lines), pills: [...document.querySelectorAll('#libDetail .lib-pill')].map(n => Math.round(n.getBoundingClientRect().top)),
-                  order: [...document.querySelectorAll('.lib-order dd')].map(lines), pieces: [...document.querySelectorAll('.lib-board > *')].map(lines),
+                  order: [...document.querySelectorAll('.lib-order dd')].map(lines), links: [...document.querySelectorAll('.lib-order dd > a')].map(lines), pieces: [...document.querySelectorAll('.lib-board > *')].map(lines),
                   values: [...new Set([...document.querySelectorAll('.lib-facts dd')].map(left))], ordered: [...new Set([...document.querySelectorAll('.lib-order dd')].map(left))],
                   hairline: getComputedStyle(document.querySelector('.lib-facts')).borderBottomWidth, over: body.scrollHeight - body.clientHeight}; }""")
         page.screenshot(path=f"{SHOTS}/library_detail_{width}.png")
@@ -975,9 +1035,9 @@ def part_routes(browser):
                   facts: top('.lib-facts'), pitch: top('.lib-seg'), screen: innerHeight}; }""")
         if width == 390:
             page.screenshot(path=f"{SHOTS}/library_detail_390.png")
-    check("routes: below 900 px Open and the downloads come right after the pitch, before the facts (Open in a 390 x 844 phone's first screen); "
-          "from 900 px the facts before Open", all(order[width]["pitch"] < order[width]["open"] < order[width]["downloads"] < order[width]["facts"] for width in (390, 899))
-          and order[390]["bottom"] <= order[390]["screen"] and order[900]["facts"] < order[900]["open"], order)
+    check("routes: the downloads and then Open come right after the pitch, before the facts, at every width (since the review of 2026-12-14; "
+          "Open in a 390 x 844 phone's first screen)", all(order[width]["pitch"] < order[width]["downloads"] < order[width]["open"] < order[width]["facts"] for width in (390, 899, 900))
+          and order[390]["bottom"] <= order[390]["screen"], order)
     page.set_viewport_size({"width": 1440, "height": 900}); page.wait_for_timeout(150)
     check("routes: a sensor's page in the window splits evenly from 900 px: each fact on one line at 900, 1280 and 1440 px, the two Gerber pills "
           "side by side at 1100, 1280 and 1440 px",
@@ -986,8 +1046,10 @@ def part_routes(browser):
           and all(len(narrow[width]["pills"]) == 2 and narrow[width]["pills"][0] == narrow[width]["pills"][1] for width in (1100, 1280, 1440)), narrow)
     # The ordering's two rows (2026-11-17): one line each at 1280 and 1440 px (their labels' column at most 40 %: at 900 px
     # "Ordering and fabrication" takes two lines and the board's value may), the board's pieces never split.
-    check("routes: Ordering and fabrication and Reading board one line each at 1280 and 1440 px; the board's size, ZIP and licence never split "
-          "(900 to 1440 px)", all(narrow[width]["order"] == [1, 1] for width in (1280, 1440))
+    # UI review 2026-12-14, D4: the guide and the docs' "How to order, build and read it" one under the other, each link whole.
+    check("routes: Ordering and fabrication two lines (its two links, each whole) and Reading board one line at 1280 and 1440 px; the board's "
+          "size, ZIP and licence never split (900 to 1440 px)", all(narrow[width]["order"][:2] == [2, 1] for width in (1280, 1440))
+          and all(set(narrow[width]["links"]) == {1} for width in narrow)
           and all(len(narrow[width]["pieces"]) == 3 and set(narrow[width]["pieces"]) == {1} for width in narrow), narrow)
     # The review of 2026-11-17: from 1200 px the facts and the two rows one table (one values' column, no hairline between),
     # so a plain sensor's window fits 1440 x 900 again (the two rows for the Reader row: one row taller, 747 px of 756);
@@ -1170,6 +1232,13 @@ def routes_opened_directly(browser):
 
 # The first page (the user's decisions of 2026-11-15 and 2026-11-16: "我觉得之后可以让lib作为第一次点击进入时候使用的界面",
 # "是的 be first page"): the Library at ./, the generator at gen.html, the addresses of before forwarded (rp.FORWARDS).
+def generator_title(title, address):
+    """The generator's tab title for an address (the review of 2026-12-14: it names the mode, "Gen by Surface · FlexiTac-Gen" or
+    "Rectangular · FlexiTac-Gen", a Library sensor's name first once it is loaded); "FlexiTac-Gen" alone until its script has run."""
+    mode = "Rectangular" if address.endswith("#rect") else "Gen by Surface"
+    return title in ("FlexiTac-Gen", f"{mode} · FlexiTac-Gen") or title.endswith(f" · {mode} · FlexiTac-Gen")
+
+
 def part_first_page(browser):
     """The first page (2026-11-16), on app.py or the built site (--site): every address of rp.FORWARDS opened after an
     earlier page, its target held 0.6 s: the generator's addresses of before (./?part=<id>, ./#rect, ./#cad, ?sample,
@@ -1195,7 +1264,7 @@ def part_first_page(browser):
             check(f"first page: {address} goes to ./{target} (its query and hash kept) with no history entry of its own, Back the earlier "
                   f"page, and nothing of its own page painted ({s['frames']} frames)",
                   s["url"] == s["final"] and s["added"] == 1 and s["back"] and not s["shown"]
-                  and s["title"] == ("FlexiTac-Gen" if target.startswith("gen.html") else s["title"]) and s["title"].endswith("FlexiTac-Gen"), s)
+                  and (generator_title(s["title"], target) if target.startswith("gen.html") else True) and s["title"].endswith("FlexiTac-Gen"), s)
     page = new_page(browser)
     open_library(page)
     first = page.evaluate("""() => ({title: document.title, cards: document.querySelectorAll('.lib-card').length,
@@ -1211,24 +1280,27 @@ def part_first_page(browser):
             page.click(f".mode-links a:has-text('{name}')")
         page.wait_for_load_state("domcontentloaded")
         wait_until(page, "() => Boolean(document.body && document.body.dataset.mode)", 60)
+        wait_until(page, "() => document.title.includes(' · FlexiTac-Gen')", 30)  # the tab's title names the mode (2026-12-14)
         went.append([name, page.url == SITE["base"] + expected, page.title(), page.evaluate("() => document.body.dataset.mode") == mode])
         page.go_back()
         wait_until(page, READY, 30)
         went[-1].append(page.url == SITE["base"])
     check("first page: the Library's Gen by Surface and Rectangular open the generator in this tab at gen.html and gen.html#rect, in that mode; "
-          "Back comes back to the Library", all(row[1:] == [True, "FlexiTac-Gen", True, True] for row in went), went)
+          "Back comes back to the Library", all(row[1:] == [True, f"{row[0]} · FlexiTac-Gen", True, True] for row in went), went)
     page.click('.lib-card[href="#widowx-250-2mm"], #gripper-widowx-250')
     wait_until(page, "() => document.getElementById('libWindow').open && document.querySelector('.lib-open')", 30)
     href = page.evaluate("() => document.querySelector('.lib-open').getAttribute('href')")
     with page.expect_navigation():
         page.click(".lib-open")
     page.wait_for_load_state("domcontentloaded")
+    wait_until(page, "() => document.title.includes(' · FlexiTac-Gen')", 30)  # the tab's title names the mode, the sensor first once it is loaded
     opened = [page.url, page.title()]
     page.go_back()
     wait_until(page, "() => document.getElementById('libWindow').open", 30)
     back = [page.url, page.title()]
     check("first page: a sensor's Open in Gen by Surface goes to gen.html?part=<id> in this tab; Back comes back to the Library with its window",
-          href == "gen.html?part=widowx-250-2mm" and opened == [SITE["base"] + href, "FlexiTac-Gen"]
+          href == "gen.html?part=widowx-250-2mm" and opened[0] == SITE["base"] + href
+          and opened[1] in ("Gen by Surface · FlexiTac-Gen", "WidowX 250, 2 mm · Gen by Surface · FlexiTac-Gen")
           and back == [SITE["base"] + "#widowx-250-2mm", "WidowX 250, 2 mm · Library · FlexiTac-Gen"], (href, opened, back))
     check("first page: no console error", not errors_of(page), errors_of(page)[:3])
     page.context.close()
@@ -1265,7 +1337,8 @@ def part_first_page(browser):
         page.context.close()
     check("first page: an address of before reached by its hash over the open Library (./#rect, #cad over a sensor's window, #drc-row over "
           "./?probe) goes on to gen.html, the query kept, one history entry (the hash's own), no note of an unknown sensor; Back the Library "
-          "where it was, shown", all(row[2:6] == [True, 1, "FlexiTac-Gen", []] and row[6:] == [True, "visible", "", True, []] for row in went), went)
+          "where it was, shown", all(row[2:4] == [True, 1] and generator_title(row[4], row[1]) and row[5] == [] and row[6:] == [True, "visible", "", True, []]
+                                     for row in went), went)
     if SITE["root"] is not None:
         # The built site (the review of 2026-11-16): the Library, the first page, refreshes the header's star and fork
         # counts from GitHub's API as the generator does (web/counts.js; answered here, answer_github), kept for the tab.
@@ -1339,9 +1412,21 @@ def part_first_screen(browser):
         # the tapered tips' (a three-line title and two controls: the Short taper's since 2026-11-16): its place is
         # reported there, as at every phone size, the lowest Open's bottom on a gripper's page and on a tapered tip's, and
         # how many pages have it in the window.
-        check(f"first screen ({label}) 375 x 667, 360 x 740 and 320 x 640 (the window a sheet): Open's bottom in the window on every page ({len(keys)})",
-              not any(below(size, keys) for size in ((375, 667), (360, 740), (320, 640))),
-              {f"{width}x{height}": (below((width, height), keys)[:4], lowest((width, height), keys)) for width, height in ((375, 667), (360, 740), (320, 640))})
+        # Since the UI review of 2026-12-14 (7.4, D3) the window's primary action is the Gerber pair (Top and Bottom FPC
+        # Gerber ZIP, blue, right under the Pitch switch; Open grey after them): at these three sizes both Gerbers' bottoms
+        # are in the first screen on every page (Open, after them, may fall below it on a tapered tip's page).
+        def pair_below(size, chosen):
+            return [key for key in chosen if len(found[size + (key,)]["gerbers"]) != 2
+                    or max(gerber[3] for gerber in found[size + (key,)]["gerbers"]) > found[size + (key,)]["screen"]]
+
+        def pair_lowest(size, chosen):
+            return max((max([gerber[3] for gerber in found[size + (key,)]["gerbers"]] or [float("inf")]), key) for key in chosen)
+
+        check(f"first screen ({label}) 375 x 667, 360 x 740 and 320 x 640 (the window a sheet): the Gerber pair's bottom (both Top and Bottom FPC "
+              f"Gerber ZIP, the primary action) in the window on every page ({len(keys)})",
+              not any(pair_below(size, keys) for size in ((375, 667), (360, 740), (320, 640))),
+              {f"{width}x{height}": (pair_below((width, height), keys)[:4], pair_lowest((width, height), keys), lowest((width, height), keys))
+               for width, height in ((375, 667), (360, 740), (320, 640))})
         report = {f"{width}x{height}": {"gripper": lowest((width, height), grippers), "tip": lowest((width, height), tips),
                                         "inside": f"{len(keys) - len(below((width, height), keys))}/{len(keys)}"} for width, height in PHONES}
         print(f"    first screen ({label}): {report}", flush=True)
@@ -1557,7 +1642,7 @@ def pictures_case(browser, view):
     check(f"pictures{tag}: the control is grey (its chosen view a white thumb on the fill), never blue, nothing green, no transition or animation "
           "(but the drag hint's)",
           view.get("thumb") == "rgb(255, 255, 255)" and view.get("fill") == "rgba(118, 118, 128, 0.12)" and view.get("transitions") == []
-          and seen["animations"] == 0 and fills["blue"] == blues(page, "a.lib-open") and fills["green"] == [], (view, fills))
+          and seen["animations"] == 0 and fills["blue"] == blues(page, *page.evaluate(GERBERS)) and fills["green"] == [], (view, fills))
     page.screenshot(path=f"{SHOTS}/library_pictures{suffix}_detail_exploded_1440.png")
     before = page.locator("#libDetail .lib-shot").screenshot()
     page.click("#libDetail .lib-view label:has(input[value='assembled'])")
@@ -1629,7 +1714,8 @@ def pictures_case(browser, view):
     check(f"pictures{tag}: no sideways scroll from 1440 to 320 px (the grid, and the Short taper's page in its window)", all(value <= 0 for value in overflow.values()),
           {key: value for key, value in overflow.items() if value > 0})
     page.context.close()
-    # The dark scheme: the pictures' boxes light (#f5f5f7) on the grid and a sensor's page, the control's thumb grey.
+    # The dark scheme: the pictures on the dark stage since the UI review of 2026-12-14 (8.1): the grid's boxes clear (each
+    # card is the stage), a sensor's page's box the stage (#2b2b2f under its spot), the control's thumb grey.
     page = new_page(browser, scheme="dark")
     library_case(page, "pictures", view=view)
     open_library(page)
@@ -1643,9 +1729,9 @@ def pictures_case(browser, view):
     wait_until(page, DETAIL_SHOWS, 10, IMAGES["widowx-250-1mm"]["exploded"]["src"])
     dark = page.evaluate(DETAIL_PICTURE)
     fills = page.evaluate(FILLS)
-    check(f"pictures{tag} (dark): every picture's box stays light (#f5f5f7), the control's thumb grey, the blue only on Open",
-          grounds == {"rgb(245, 245, 247)"} and dark["background"] == "rgb(245, 245, 247)" and dark["view"]["thumb"] == "rgb(99, 99, 102)"
-          and fills["blue"] == blues(page, "a.lib-open") and fills["green"] == [], (grounds, dark["background"], dark["view"]["thumb"], fills))
+    check(f"pictures{tag} (dark): the grid's picture boxes clear on their cards' stage, a sensor's page's on the stage (#2b2b2f), the control's thumb grey, the blue only on the Gerber ZIPs",
+          grounds == {"rgba(0, 0, 0, 0)"} and dark["background"] == "rgb(43, 43, 47)" and dark["view"]["thumb"] == "rgb(99, 99, 102)"
+          and fills["blue"] == blues(page, *page.evaluate(GERBERS)) and fills["green"] == [], (grounds, dark["background"], dark["view"]["thumb"], fills))
     page.screenshot(path=f"{SHOTS}/library_pictures{suffix}_detail_dark.png")
     page.context.close()
     # A picture that does not load: its placeholder in its place (never a broken image or an empty box); on a sensor's
@@ -1754,8 +1840,8 @@ def part_family(browser):
     cards = page.evaluate("""() => [...document.querySelectorAll('#shelf-umi-finray .lib-card')].map(card => [card.dataset.variant, card.dataset.card || null,
         card.getAttribute('href'), [...card.querySelectorAll('.lib-card-name, .lib-card-line')].map(n => n.textContent.replace(/\\u00a0/g, ' '))])""")
     everywhere = page.evaluate("() => [...document.querySelectorAll('.lib-card')].map(n => n.dataset.variant || n.dataset.family || n.getAttribute('href'))")
-    expected = [["umi-finray-2mm", None, "#umi-finray-2mm", ["Straight finger", "1 to 3 mm", "Pick your pitch"]]] + [
-        [card["default"], card["key"], f"#{card['default']}", [card["title"], *card["lines"]]] for card in family["cards"]]
+    expected = [["umi-finray-2mm", None, "#umi-finray-2mm", ["Straight finger", "Soft fin-ray finger", "Pick your pitch · 1–3 mm"]]] + [
+        [card["default"], card["key"], f"#{card['default']}", [card["title"], *shape_lines(card)]] for card in family["cards"]]
     check("family: the UMI shelf's cards, one per shape: Straight finger, then Short taper, Convex arc tip, Trapezoid tip, Concave arc tip "
           "and Pointed tip, each its two lines and its sensor's page",
           cards == expected and [card[3][0] for card in cards] == ["Straight finger", "Short taper", "Convex arc tip", "Trapezoid tip", "Concave arc tip", "Pointed tip"],
@@ -1773,14 +1859,14 @@ def part_family(browser):
     # (Its title the card's shape since the review of 2026-11-16, 'UMI Fin-Ray Gripper, tapered tip' before; its view the
     # card's, Exploded as a gripper's since the user's request of that day, Assembled from the review until then.)
     check("family: the Short taper's card opens its 9.8 mm trapezoid's page in the window at its top, the grid where it was under it, its title "
-          "('UMI Fin-Ray Gripper, short taper') focused, Exploded as its card, Shape and Tip width in place of the pitch",
+          "('UMI Fin-Ray Gripper, short taper, trapezoid, 9.8 mm') focused, Exploded as its card, Shape and Tip width in place of the pitch",
           shown["hash"] == f"#{short['default']}" and short["default"] == "umi-short-trap-tip9.8-2mm" and shown["detail"] and shown["y"] == before["y"]
-          and shown["top"] == 0 and shown["focus"][0] == "libDetailTitle" and shown["title"] == "UMI Fin-Ray Gripper, short taper" and shown["view"] in ("exploded", None)
+          and shown["top"] == 0 and shown["focus"][0] == "libDetailTitle" and shown["title"] == "UMI Fin-Ray Gripper, short taper, trapezoid, 9.8 mm" and shown["view"] in ("exploded", None)
           and (shown["shape"], shown["tip"]) == ("trap", "9.8") and shown["legends"] == ["Shape", "Tip width (mm)"] and not shown["pitch"]
           and shown["open"] == f"gen.html?part={short['default']}" and shown["history"] == before["history"] + 1, shown)
-    check(f"family: its facts (the tip over the last 40 mm, {default['rows']} rows × {default['columns']} columns · {default['taxels']} taxels, 2 mm · fill 0.50, the build)",
-          "Trapezoid, 9.8 mm at the tip, over the last 40 mm" in facts and f"{default['rows']} rows × {default['columns']} columns · {default['taxels']} taxels" in facts
-          and "2 mm · fill 0.50" in facts and default["build_id"] in facts, facts)
+    check(f"family: its facts (the tip over the last 40 mm, {default['taxels']} taxels · {default['rows']} × {default['columns']} · 2 mm apart) and the files' start (the build)",
+          "Trapezoid, 9.8 mm at the tip, over the last 40 mm" in facts and f"{default['taxels']} taxels · {default['rows']} × {default['columns']} · 2 mm apart" in facts
+          and page.inner_text("#libDetail .lib-files") == f"Files start with {default['build_id']}", facts)
     page.screenshot(path=f"{SHOTS}/library_family_detail.png")
     page.click("label:has(input[name='libAxis-shape'][value='convex'])"); page.wait_for_timeout(150)
     convex = page.evaluate(FAMILY_VIEW)
@@ -1805,8 +1891,8 @@ def part_family(browser):
           and convex["history"] == narrow["history"] == shown["history"] and "Convex arc, 5.8 mm at the tip, over the last 40 mm" in page.inner_text(".lib-facts"),
           (convex, narrow))
     fills = page.evaluate(FILLS)
-    check("family: the action blue fills only Open in Gen by Surface on its page (the controls' thumbs are grey), nothing green",
-          fills["blue"] == blues(page, "a.lib-open") and fills["green"] == [], fills)
+    check("family: the action blue fills only the two Gerber ZIPs on its page (the controls' thumbs are grey), nothing green",
+          fills["blue"] == blues(page, *page.evaluate(GERBERS)) and fills["green"] == [], fills)
     page.go_back(); page.wait_for_timeout(200)
     back = page.evaluate(FAMILY_VIEW)
     check("family: Back returns to the grid where it was, the Short taper's card focused",
@@ -1823,10 +1909,10 @@ def part_family(browser):
     # Each titled by its card and opened Exploded as its card shows it (the user's request of 2026-11-16).
     viewed = "exploded" if IMAGES["umi-concave-tip9.8-2mm"] else None
     check("family: the Concave arc tip's page its Tip width alone (21.8 to 5.8 mm, 9.8 checked), the Pointed tip's no control, each its Tip fact, "
-          "titled by its card ('UMI Fin-Ray Gripper, concave arc tip', '..., pointed tip') and opened Exploded",
+          "titled by its card and tip ('UMI Fin-Ray Gripper, concave arc tip, 9.8 mm', '..., pointed tip, 2 mm') and opened Exploded",
           pages == {"concave": ("#umi-concave-tip9.8-2mm", ["Tip width (mm)"], ["21.8", "17.8", "13.8", "9.8", "5.8"], "9.8", True, False,
-                                "UMI Fin-Ray Gripper, concave arc tip", viewed),
-                    "pointed": ("#umi-pointed-tip2-2mm", [], [], None, True, False, "UMI Fin-Ray Gripper, pointed tip", viewed)}, pages)
+                                "UMI Fin-Ray Gripper, concave arc tip, 9.8 mm", viewed),
+                    "pointed": ("#umi-pointed-tip2-2mm", [], [], None, True, False, "UMI Fin-Ray Gripper, pointed tip, 2 mm", viewed)}, pages)
     page.context.close()
     page = new_page(browser)
     open_library(page, "#umi-convex-tip9.8-2mm")
@@ -1881,7 +1967,7 @@ def part_downloads(browser):
     part = ENTRIES["parts"]["widowx-250"]
     open_library(page, "#widowx-250-1mm")
     with page.expect_download(timeout=60000) as info:
-        page.click(".lib-links a[download]")
+        page.click(".lib-links a[download]:not([data-export])")  # (the Simulation config's is first on its line)
     download = info.value
     path = downloads / f"library-{download.suggested_filename}"
     download.save_as(path)
@@ -1937,9 +2023,9 @@ def part_isolation(browser):
             open_library(page, "#trossen-widowx-ai-1mm")
             drawn = library_shots.poll(page, LIVE_SHOWN, None, 120) if view else None
             detail = page.evaluate(FILLS)
-            check(f"isolation {tag}: the action blue fills only Open in Gen by Surface and the showcase's Design your own, nothing green (the grid "
+            check(f"isolation {tag}: the action blue fills only the two Gerber ZIPs and the showcase's Design your own, nothing green (the grid "
                   f"and a sensor's page{', its 3D view drawn' if view else ''})",
-                  grid["blue"] == grid_blue and detail["blue"] == blues(page, "a.lib-open") and grid["green"] == detail["green"] == [] and (drawn or not view), (grid, detail, drawn))
+                  grid["blue"] == grid_blue and detail["blue"] == blues(page, *page.evaluate(GERBERS)) and grid["green"] == detail["green"] == [] and (drawn or not view), (grid, detail, drawn))
             page.screenshot(path=f"{SHOTS}/library_detail_{scheme}{'_view' if view else ''}.png")
             words = page.evaluate(WORDS)
             open_library(page)
@@ -2025,7 +2111,7 @@ def part_window(browser):
     inside the window by Tab and Shift+Tab; the X, Escape and a press and release on the backdrop close it to the grid's
     place with its opener focused; a drag of the 3D view (or of a selection) released over the backdrop, and a press on the
     backdrop released inside, keep it; Back closes it and Forward opens it again; a window's address opened anew shows the
-    Library with the window over it; the action blue only on Open in Gen by Surface; no console error.  Screenshots:
+    Library with the window over it; the action blue only on the two Gerber ZIPs; no console error.  Screenshots:
     library_window_<what>_<width>_<scheme>.png."""
     for width, height in ((1440, 900), (900, 900), (390, 844)):
         for scheme in ("light", "dark"):
@@ -2099,8 +2185,14 @@ def part_window(browser):
             check(f"{tag}: the X stays in sight at the window's top right with its page scrolled to its end",
                   end["close"] == x_box and end["x"]["hit"] and x_box[0] + x_box[2] <= start["box"][0] + start["box"][2] - 11
                   and x_box[1] >= start["box"][1] + 11 and x_box[1] + x_box[3] <= start["box"][1] + 60, (x_box, end["close"], end["x"]["hit"], start["box"]))
-            check(f"{tag}: the action blue fills only Open in Gen by Surface, nothing green (the window and the grid under it)",
-                  fills["blue"] == blues(page, "a.lib-open") and fills["green"] == [], fills)
+            # Below 735 px the X has a bar of its own (the review of 2026-12-14, section 9): the window's page starts under
+            # it, so scrolled it never passes under the X ("Top FPC Gerber ZIP" lay under it).
+            if width < 735:
+                below = page.evaluate("() => Math.round(document.getElementById('libWindowBody').getBoundingClientRect().top)")
+                check(f"{tag}: the X in a bar of its own, the window's page starting under it ({below} px, the X's bottom {x_box[1] + x_box[3]} px)",
+                      below >= x_box[1] + x_box[3], (below, x_box))
+            check(f"{tag}: the action blue fills only the two Gerber ZIPs, nothing green (the window and the grid under it)",
+                  fills["blue"] == blues(page, *page.evaluate(GERBERS)) and fills["green"] == [], fills)
             # The focus kept inside: Tab and Shift+Tab, 30 presses each, never reach the grid (the page's body is the
             # browser's own controls between two rounds); the X among the stops.
             page.evaluate("() => { document.getElementById('libWindowBody').scrollTop = 0; }")
@@ -2345,7 +2437,9 @@ def part_window_edges(browser):
         state = page.evaluate(WINDOW_STATE)
         shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
         page.screenshot(path=f"{SHOTS}/library_window_sheet_{width}x{height}_{scheme}.png")
-        inner = shot.getpixel((shot.width // 2, shot.height - 4))
+        # The window's own colour from the X's bar at its top (since the review of 2026-12-14 the page starts 60 px lower,
+        # so the bottom's middle may hold its content).
+        inner = shot.getpixel((shot.width // 2, 8))
         edges = [shot.getpixel(point) for point in ((0, shot.height // 2), (shot.width - 1, shot.height // 2), (shot.width // 2, shot.height - 1))]
         sheets[f"{width} x {height} {scheme}"] = (state["open"] and window_box_wrong(state, width, height) is None and all(edge == inner for edge in edges)) or {
             "box": window_box_wrong(state, width, height), "edges": edges, "inner": inner}
@@ -2419,7 +2513,8 @@ LOAD_SAMPLE = """() => { const shot = document.querySelector('#libDetail .lib-sh
   const hint = host ? host.querySelector('.lib-drag') : null;
   return {state: s.state || null, build: s.build_id || null, img: Boolean(img), loading: img ? img.getAttribute('loading') : null,
     loaded: Boolean(img) && img.complete && img.naturalWidth > 0, picture: seen(img), live: seen(host) && seen(canvas),
-    shot: box(shot), open: box(open), host: box(host), canvas: box(canvas), hint: hint ? Number(getComputedStyle(hint).opacity) : null}; }"""
+    shot: box(shot), open: box(open), host: box(host), canvas: box(canvas), hint: hint ? Number(getComputedStyle(hint).opacity) : null,
+    sway: Boolean(hint) && hint.getAnimations().some(a => a.animationName === 'lib-drag-sway')}; }"""
 CANVAS_BOX = "() => { const r = document.querySelector('#libDetail .lib-live canvas').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }"
 ARIA = """() => { const host = document.querySelector('#libDetail .lib-live'); const img = document.querySelector('#libDetail .lib-shot-detail img');
   const hint = document.getElementById(host.getAttribute('aria-describedby') || ''); const canvas = host.querySelector('canvas');
@@ -2637,9 +2732,10 @@ def part_view(browser):
             drawn = [index for index, sample in enumerate(shown) if sample["state"] == "drawn" and sample["build"] == variant["build_id"]]
             loaded = [index for index, sample in enumerate(shown) if sample["loaded"]]
             check(f"view {name}: the picture first (eager, loaded, shown; the view hidden), then the view drawn over it (the picture hidden), "
-                  "never neither; the drag hint never shown before the view is drawn (the review of 2026-11-15)",
+                  "never neither; before the view is drawn the drag hint at most still and grey (opacity .45, no sway: the review of 2026-12-14, "
+                  "7.4; hidden until then since the review of 2026-11-15)",
                   shown and drawn and loaded and loaded[0] <= drawn[0] and shown[0]["loading"] is None and shown[0]["img"]
-                  and all(not sample["live"] and (sample["picture"] or not sample["loaded"]) and not sample["hint"] for sample in before)
+                  and all(not sample["live"] and (sample["picture"] or not sample["loaded"]) and (sample["hint"] or 0) <= 0.45 and not sample["sway"] for sample in before)
                   and last["state"] == "drawn" and last["live"] and not last["picture"],
                   {"samples": len(samples), "first": shown[0] if shown else None, "last": last,
                    "hint before drawn": [sample["hint"] for sample in before if sample["hint"]][:3]})
@@ -2877,15 +2973,15 @@ def part_view(browser):
             if case == "without WebGL":
                 page.screenshot(path=f"{SHOTS}/library_view_no_webgl_{size}.png")
             page.context.close()
-        # The dark scheme: the view's box stays light (the picture's), the view over it.
+        # The dark scheme: the view's box the picture's dark stage (the UI review of 2026-12-14, 8.1), the view over it.
         page = view_page(browser, width, height, scheme="dark", mobile=mobile)
         library_case(page, "pictures", view=True)
         settled = open_view(page, VIEW_GRIPPER) or {}
         grounds = page.evaluate(GROUNDS)
         look = page.evaluate("() => document.documentElement.dataset.theme")
         page.screenshot(path=f"{SHOTS}/library_view_dark_{size}.png")
-        check(f"view {size} (dark): the view drawn in the picture's light box (#f5f5f7), its host transparent over it",
-              look == "dark" and settled.get("state") == "drawn" and grounds == {"slot": "rgb(245, 245, 247)", "host": "rgba(0, 0, 0, 0)"} and not errors_of(page),
+        check(f"view {size} (dark): the view drawn on the picture's dark stage (#2b2b2f), its host transparent over it",
+              look == "dark" and settled.get("state") == "drawn" and grounds == {"slot": "rgb(43, 43, 47)", "host": "rgba(0, 0, 0, 0)"} and not errors_of(page),
               (look, settled.get("state"), grounds))
         page.context.close()
 

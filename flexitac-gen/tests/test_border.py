@@ -557,11 +557,12 @@ class ExitTests(unittest.TestCase):
                 self.assertTrue(all(_in_convex(p, ccw) for p in corners))
 
     def test_the_turned_frames_keep_the_border(self) -> None:
-        # rotation auto turns the boards against the best edges; every proposal, turned or not, keeps its taxels inside.
+        # rotation auto (named: the default is none since the user's decision of 2026-12-15) turns the boards against the
+        # best edges; every proposal, turned or not, keeps its taxels inside.
         _, _, reply = _Plate.get()
         u0, v0, _, _ = _box(reply)
         uv = [(u0 + 4, v0 + 6), (u0 + 34, v0 + 3), (u0 + 30, v0 + 44), (u0 + 7, v0 + 31)]
-        result = _Plate.fit(uv)
+        result = _Plate.fit(uv, options=dict(OPTIONS, rotation="auto"))
         self.assertTrue(any(item["angle_deg"] != 0.0 for item in result["bases"]))
         for proposal in result["proposals"]:
             for corners in _corners_uv(proposal):

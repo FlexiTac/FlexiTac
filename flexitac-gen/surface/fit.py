@@ -179,7 +179,10 @@ DEFAULT_OPTIONS: dict = {
     # reaching nearest the fingertip; false keeps coverage first, a field giving its place only to such a tie
     "tip_first": True,
     "placement": "far",  # far | near | center
-    "rotation": "auto",  # auto (turn up to 30 degrees against the base side) | none
+    # none: the lattice square to the base side, its rows parallel to it (the default since the user's decision of
+    # 2026-12-15, "parallel to the base edge by default": auto had turned the ARX X5's wedge 30 degrees for 522
+    # taxels against 424, and the Library's own ARX X5 was fitted with none).
+    "rotation": "none",  # none | auto (turn up to 30 degrees against the base side when that holds more)
     "tail_extension_mm": 20.0,
     # copper's elastic limit (0.2-0.3 %); the research gate.  The page offers 0.01 as its second tier, "1 % bonded once"
     # (the user's decision of 2026-11-17: a sheet bonded once, after a test: soft tape creeps), never the default.

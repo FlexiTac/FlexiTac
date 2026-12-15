@@ -42,90 +42,6 @@
     "side": 2,
     "symmetric": true,
     "symmetric_candidates": 20
-   },
-   {
-    "angle_deg": 10.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": -10.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": 20.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": -20.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": 30.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": -30.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 1
-   },
-   {
-    "angle_deg": 10.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
-   },
-   {
-    "angle_deg": -10.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
-   },
-   {
-    "angle_deg": 20.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
-   },
-   {
-    "angle_deg": -20.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
-   },
-   {
-    "angle_deg": 30.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
-   },
-   {
-    "angle_deg": -30.0,
-    "candidates": 0,
-    "chord_mm": 65.0,
-    "field_candidates": 0,
-    "side": 3
    }
   ],
   "format": "tactile-surface-fit/v1",
@@ -1012,7 +928,7 @@
       "proposals": 5,
       "reader": "none",
       "role_mapping": "auto",
-      "rotation": "auto",
+      "rotation": "none",
       "routing": "auto",
       "row_sides": "both",
       "shape": "fill",
@@ -1880,7 +1796,7 @@
       "proposals": 5,
       "reader": "none",
       "role_mapping": "auto",
-      "rotation": "auto",
+      "rotation": "none",
       "routing": "auto",
       "row_sides": "both",
       "shape": "fill",
@@ -1940,7 +1856,7 @@
     "proposals": 5,
     "reader": "none",
     "role_mapping": "auto",
-    "rotation": "auto",
+    "rotation": "none",
     "routing": "auto",
     "row_sides": "both",
     "shape": "fill",
@@ -3176,7 +3092,7 @@
    "proposals": 5,
    "reader": "none",
    "role_mapping": "auto",
-   "rotation": "auto",
+   "rotation": "none",
    "routing": "auto",
    "row_sides": "both",
    "strain_limit": 0.003,

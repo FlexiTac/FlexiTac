@@ -18,8 +18,10 @@
     <link rel="stylesheet" href="static/styles.css" />
     <link rel="stylesheet" href="static/theme.css" />
     <link rel="stylesheet" href="static/library.css" />
+    <link rel="icon" href="static/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="lib-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
     <!-- The Library (the user's requests of 2026-11-05 and 2026-11-06): sensors already fitted to open-source gripper
          fingers, laid out as the Apple Store's: the title and its line, the grippers once each, four cards to a row,
          each opening its 2 mm sensor whose page offers its pitches, then the UMI finger's shelf (since 2026-11-16 one
@@ -32,7 +34,7 @@
          (tests/test_library.py), the mode switch as two links. -->
     <header class="masthead">
       <div class="masthead-title">
-        <h1>FlexiTac-Gen</h1>
+        <h1><svg class="masthead-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect class="masthead-mark-plate" x="2.5" y="2.5" width="35" height="35" rx="7" fill="#18181a"/><path d="M13 9v22M20 9v22M27 9v22" stroke="#9a9a9e" stroke-width="2.4" stroke-linecap="round"/><path d="M9 15.5h22M9 24.5h22" stroke="#f2f2ef" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="24.5" r="3.6" fill="#e59a55"/></svg>FlexiTac-Gen</h1>
         <p class="masthead-tagline">A customizer for <a href="https://arxiv.org/abs/2604.28156" target="_blank" rel="noopener noreferrer">FlexiTac</a> sensors.
           For assembly instructions and applications, see the <a href="https://flexitac.github.io/" target="_blank" rel="noopener noreferrer">FlexiTac website</a>.</p>
       </div>
@@ -59,7 +61,7 @@
       </div>
     </header>
 
-    <main class="lib">
+    <main class="lib" id="main">
       <section class="lib-hero" id="libHero" aria-labelledby="libTitle">
         <h2 class="lib-title" id="libTitle">Library</h2>
         <ol class="lib-tagline lib-steps"><li>Pre&#8209;generated examples</li><li>Download Gerbers</li><li>Send to fab</li></ol>

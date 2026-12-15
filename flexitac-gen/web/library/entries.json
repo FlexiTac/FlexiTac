@@ -1604,7 +1604,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/agilex-piper-1mm.json",
-   "fit_sha256": "01a0b625f74fa17461b40a21ff56d85319571987b177492c035013ef3b51338f",
+   "fit_sha256": "10671f35fb80e8d42045ebe8310c9815d62935aa038caa26d00d1af65b7285b7",
    "fits_reader": null,
    "image": {
     "alt": "AgileX Piper, 1 mm on both fingers of the open gripper",
@@ -1645,7 +1645,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/agilex-piper-2mm.json",
-   "fit_sha256": "207ede8b61a2e1cc7c9e412cb4a1cf37d3411c17614f286d115fb13044933f2e",
+   "fit_sha256": "c825d673e1f6259a4f3c7a2936d61344762197d28b348f142512c0d7ae28b61b",
    "fits_reader": null,
    "image": {
     "alt": "AgileX Piper, 2 mm on both fingers of the open gripper",
@@ -1686,7 +1686,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/agilex-piper-3mm.json",
-   "fit_sha256": "1012ac706327d2b014b317b533b457fb4d7e8881b198225fc42b40e467491d56",
+   "fit_sha256": "6d8e58bf587413140d1655f885cdbe566ecd91f68be42d7d571294b69305f9ef",
    "fits_reader": null,
    "image": {
     "alt": "AgileX Piper, 3 mm on both fingers of the open gripper",
@@ -1727,7 +1727,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/agilex-piper-4mm.json",
-   "fit_sha256": "e1fafa26e460a2309b245d2a31e7fe344371332fa8e66783b311b801293c3fca",
+   "fit_sha256": "a52c845f87fd7d3b648c49ddb6999fca8874a5e00717e56ff761260675bbf74c",
    "fits_reader": null,
    "image": {
     "alt": "AgileX Piper, 4 mm on both fingers of the open gripper",
@@ -1932,7 +1932,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/enactic-openarm-1.5mm.json",
-   "fit_sha256": "36cf3b3d62d64cfda7a4cd96e196e188def9def41729e1d05cf8cb4fdd26f1ae",
+   "fit_sha256": "9505853d07b52f0dadfd48f18128210e69a26cfa10843b2fc75b0cf74ce8f6e3",
    "fits_reader": null,
    "image": {
     "alt": "OpenArm 1.0, 1.5 mm on both fingers of the open gripper",
@@ -1973,7 +1973,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/enactic-openarm-1mm.json",
-   "fit_sha256": "e91950bef03de373cae9fb851e2e502ca3e97f52abe157c2a814ef904e668c98",
+   "fit_sha256": "d2764fdb6de21f098edd23dc14ffd1dfe9689fbfb9ecf58b0049040f094ce7bb",
    "fits_reader": null,
    "image": {
     "alt": "OpenArm 1.0, 1 mm on both fingers of the open gripper",
@@ -2014,7 +2014,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/enactic-openarm-2.5mm.json",
-   "fit_sha256": "af88a38286f3daba5cc82c276af9435c14899b9344c1a554ad93e35ed1ff65e9",
+   "fit_sha256": "1e1593fe6ce8af86b7ee158d08fcb7723b551d471db067511c6ff83d51c7c1db",
    "fits_reader": null,
    "image": {
     "alt": "OpenArm 1.0, 2.5 mm on both fingers of the open gripper",
@@ -2055,7 +2055,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/enactic-openarm-2mm.json",
-   "fit_sha256": "67d67591545351a3435d1f81045fce705e7deb147ce5c223ec14be96488bc363",
+   "fit_sha256": "7129af7a9fd18fd724748cf37b3b32414a7ce08df752736eec899dcabef75eb4",
    "fits_reader": null,
    "image": {
     "alt": "OpenArm 1.0, 2 mm on both fingers of the open gripper",
@@ -2096,7 +2096,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/franka-hand-1.5mm.json",
-   "fit_sha256": "39790ee7a7f55f676de996793023883fcbc7297682be75c85af87f3a2df40bb4",
+   "fit_sha256": "ff51be30a989e94a08efb688a90b88fd75c72546bdf7b38dd9ddcf6e53247142",
    "fits_reader": null,
    "image": {
     "alt": "Franka Hand, 1.5 mm on both fingers of the open gripper",
@@ -2137,7 +2137,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/franka-hand-1mm.json",
-   "fit_sha256": "5790cc409184af8e870e8d96b07e90576e90e919896e42dbe1a0f78050fde36d",
+   "fit_sha256": "29dccddee446f2fd4b91b29739f1ea23939cfba8bff85ef81521f11c7d8b13c8",
    "fits_reader": null,
    "image": {
     "alt": "Franka Hand, 1 mm on both fingers of the open gripper",
@@ -2178,7 +2178,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/franka-hand-2.5mm.json",
-   "fit_sha256": "dfa86fa22bcd2a2f87151d4f58e926ae4a14b8faeee4058a1b8d90ee09607dd0",
+   "fit_sha256": "f87bfaf25dfaa2e78c71f12fcebb413744d14fee85b7c045f8d7634e3adf31fb",
    "fits_reader": null,
    "image": {
     "alt": "Franka Hand, 2.5 mm on both fingers of the open gripper",
@@ -2219,7 +2219,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/franka-hand-2mm.json",
-   "fit_sha256": "a8bb130bbf4d23ff0bcd1ff7e47e6ed14d835beeaeb315c75a5131cb6b439765",
+   "fit_sha256": "d8e439359ffb53000a19a2ff3a0b0d7d5278996d504e398094438a34ad89d8e0",
    "fits_reader": null,
    "image": {
     "alt": "Franka Hand, 2 mm on both fingers of the open gripper",
@@ -2588,7 +2588,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leap-hand-1.5mm.json",
-   "fit_sha256": "d4211f0cf321fb9b3d070ebd5ff8bc55914916d6e7d3d4670f3c4228685088d7",
+   "fit_sha256": "d20aff44beb4dd17cd537153e91daf2f7d3932304ac573bc6670bd2f1501c610",
    "fits_reader": null,
    "image": {
     "alt": "LEAP Hand, 1.5 mm on every finger of the open hand",
@@ -2629,7 +2629,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leap-hand-1mm.json",
-   "fit_sha256": "cfe619e5903b2b49d361fed1828784905f72639c2e23644b9eb7da5546d619ac",
+   "fit_sha256": "010113b8923f0b57936d863d0ae4436b335c41e4ab4b8df7598e8642d5552f88",
    "fits_reader": null,
    "image": {
     "alt": "LEAP Hand, 1 mm on every finger of the open hand",
@@ -2670,7 +2670,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leap-hand-2mm.json",
-   "fit_sha256": "6646c6edd0970985f5e57e57ad1e14ceb9a1282252193fbb61d2f80b9cac8ced",
+   "fit_sha256": "c1abf53263fb2f3caef71a312fc93160a55b31f628f7c115dd1dd791f31ccf1b",
    "fits_reader": null,
    "image": {
     "alt": "LEAP Hand, 2 mm on every finger of the open hand",
@@ -2711,7 +2711,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leap-hand-3mm.json",
-   "fit_sha256": "2b95bbbad1ca06dc0e5d9cd6acf97f0753e1f487129b8c865b5bd4aac15e1314",
+   "fit_sha256": "ef0df4f19126833194bff9d82417b8d93b036587014d47bf7c043e9c27b733ab",
    "fits_reader": null,
    "image": {
     "alt": "LEAP Hand, 3 mm on every finger of the open hand",
@@ -2752,7 +2752,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leflexitac-1.5mm.json",
-   "fit_sha256": "fa4137c8e491bd01fd04039416ca8d19d7ee1f147273978a3aba9b10df8a7e86",
+   "fit_sha256": "9415edf696d1d52db547705216467ec676c0c550c61bc98a18ba0079aaaca91e",
    "fits_reader": null,
    "image": {
     "alt": "LeFlexiTac, 1.5 mm on both fingers of the open gripper",
@@ -2793,7 +2793,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leflexitac-1mm.json",
-   "fit_sha256": "77f130ea5ed79b8fe04e4e72245ec6e71b95a5199b1ec27c9568df2f032b0350",
+   "fit_sha256": "e704218b63da41782fbcfb4d61ce2e0a72a463136580c9b2feab2d625b3bcfe7",
    "fits_reader": null,
    "image": {
     "alt": "LeFlexiTac, 1 mm on both fingers of the open gripper",
@@ -2834,7 +2834,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leflexitac-2mm.json",
-   "fit_sha256": "9d720179e0b3295a6cfc91fe639289cfab3187d84cbd0764ac539e9cabbcdbd0",
+   "fit_sha256": "fd15dda7e09ec67f051b2b953af5c5dada2c17dd7e8e48940f800db1277780df",
    "fits_reader": null,
    "image": {
     "alt": "LeFlexiTac, 2 mm on both fingers of the open gripper",
@@ -2875,7 +2875,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/leflexitac-3mm.json",
-   "fit_sha256": "2feeb9173427a070e43c5888c9ad616ec95ff19d6375b0d63b2ee458f439e6c6",
+   "fit_sha256": "37e796b7eb87859a762c3ffc7b5e184420b42e7e77565e9e830056005b34b48c",
    "fits_reader": null,
    "image": {
     "alt": "LeFlexiTac, 3 mm on both fingers of the open gripper",
@@ -2916,7 +2916,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/makermods-metal-1.5mm.json",
-   "fit_sha256": "8cbfb3f213a2b8a01951bf1de6c8fbc3879ef168ae8fe2786fd9074979278bc9",
+   "fit_sha256": "c96c394be1e8f8f4dec186be31303076da963f4258ae806e37efa8865a1cf9f3",
    "fits_reader": null,
    "image": {
     "alt": "MakerMods Metal Arm, 1.5 mm on both fingertips of the open gripper",
@@ -2957,7 +2957,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/makermods-metal-1mm.json",
-   "fit_sha256": "e3cf21a5600d4daa4fdc9f3b8915537b136781bcffe0c128d4a08e211d55300a",
+   "fit_sha256": "872338e1c5aa85ec1fe3f4af28d14b5c8efbce933ed29ef759bb1bd1134d7e8d",
    "fits_reader": null,
    "image": {
     "alt": "MakerMods Metal Arm, 1 mm on both fingertips of the open gripper",
@@ -2998,7 +2998,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/makermods-metal-2mm.json",
-   "fit_sha256": "ecff2e87cb7098783d6b2d9382e9e788e9838182cce5716fbcba0e5b6cf1f214",
+   "fit_sha256": "8998929345dd92dd1a83e9ab25de4069b6da0ab2a8dccca5f550dd86a9a1fa09",
    "fits_reader": null,
    "image": {
     "alt": "MakerMods Metal Arm, 2 mm on both fingertips of the open gripper",
@@ -3039,7 +3039,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/makermods-metal-3mm.json",
-   "fit_sha256": "67d1d939c853ba54136a23b27395f69516644547f5a530b967ee75cc0bec4efa",
+   "fit_sha256": "e92e0d53704bbd72cf9dbb4c114bbe96e1f8f3228b61f9739f6981910f889afb",
    "fits_reader": null,
    "image": {
     "alt": "MakerMods Metal Arm, 3 mm on both fingertips of the open gripper",
@@ -3080,7 +3080,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/rainbow-rby1-1.5mm.json",
-   "fit_sha256": "5f50bc768f678f30cf54b11ed1873e7adf91a2472dc3850e43d1f1e6c43b7d6c",
+   "fit_sha256": "3a1c8bc025a0e0397aeb7f86ae672c16ee67db49e7f5b3c6d2f7c23ae24a6a41",
    "fits_reader": null,
    "image": {
     "alt": "Rainbow RB-Y1, 1.5 mm on both fingers of the open gripper",
@@ -3121,7 +3121,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/rainbow-rby1-1mm.json",
-   "fit_sha256": "a5188212c7d78c011038abb50659ba8f18ab8ffea5816c3b47c432c256e080e3",
+   "fit_sha256": "8c240835855f6d56de4852517748850b814542a77b323a7bd6b719a5e4c99d27",
    "fits_reader": null,
    "image": {
     "alt": "Rainbow RB-Y1, 1 mm on both fingers of the open gripper",
@@ -3162,7 +3162,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/rainbow-rby1-2mm.json",
-   "fit_sha256": "76659c7d4811a79affdca825c4074090c75e60ce8da6cd2acc58e5b5c0470d8c",
+   "fit_sha256": "989b9f3f888fbfa8ba8f6570ac8fe1e81c7378fc876d88fe6bc7452a2250f404",
    "fits_reader": null,
    "image": {
     "alt": "Rainbow RB-Y1, 2 mm on both fingers of the open gripper",
@@ -3203,7 +3203,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/rainbow-rby1-3mm.json",
-   "fit_sha256": "58480f6b9597ea6275c2f5e4a3a28b93f008b8e3cf8eaccaa7b37b14c74095c3",
+   "fit_sha256": "ca80dbe77dc5c4b4c31f926d0784bb7cafa24cbbf2e54833b943f9c8cbce1952",
    "fits_reader": null,
    "image": {
     "alt": "Rainbow RB-Y1, 3 mm on both fingers of the open gripper",
@@ -3244,7 +3244,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/robotiq-2f-85-1.5mm.json",
-   "fit_sha256": "47ba42aa9817c3d3d986cfd58acfcbb2724764a0c4b019c0ff5c1156c0007c3f",
+   "fit_sha256": "338e69514574f96efaf2467c582fc80b5508dd72eaf778d826b9f224e6da5517",
    "fits_reader": null,
    "image": {
     "alt": "Robotiq 2F-85, 1.5 mm on both fingers of the open gripper",
@@ -3285,7 +3285,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/robotiq-2f-85-1mm.json",
-   "fit_sha256": "4db0d123b1c912553df37f2f564e8baef233c7d4e5d4fb4987cfc08dd26c4b56",
+   "fit_sha256": "0ac9a7502aa3b1630d638913a6abaff0970bdb2ee2f30302c60193476f99c780",
    "fits_reader": null,
    "image": {
     "alt": "Robotiq 2F-85, 1 mm on both fingers of the open gripper",
@@ -3326,7 +3326,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/robotiq-2f-85-2mm.json",
-   "fit_sha256": "b4bff599c85d68941672aaf2474319a28addfdcc9967882bcb2dc5be369ab550",
+   "fit_sha256": "b80aae71a2dc2a7c975e76df099e16eaf75bbabc1957e06fdac4aa76a4c18528",
    "fits_reader": null,
    "image": {
     "alt": "Robotiq 2F-85, 2 mm on both fingers of the open gripper",
@@ -3367,7 +3367,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/robotiq-2f-85-3mm.json",
-   "fit_sha256": "f2fb2213ae405090e38bb991b50b70954ad7f3a9b38efe5768246f2bdba7a29c",
+   "fit_sha256": "eb3adb2f1636e17eff98449ce9a4e7e072a57ad318fa0fda65f3a6a88c0fbf05",
    "fits_reader": null,
    "image": {
     "alt": "Robotiq 2F-85, 3 mm on both fingers of the open gripper",
@@ -3408,7 +3408,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/seeed-rebot-1.5mm.json",
-   "fit_sha256": "519f1c2b7c0a618041fb98b5cc1f595cd95d57ec8f8e9d134f72e5dc58a93050",
+   "fit_sha256": "efb8ada7dc321091407a72358f259f5048dfc0de3632f19585ce1c027b4638ee",
    "fits_reader": null,
    "image": {
     "alt": "Seeed reBot DevArm, 1.5 mm on both fingers of the open gripper",
@@ -3449,7 +3449,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/seeed-rebot-1mm.json",
-   "fit_sha256": "fde1ac07bb87221ba79c2a2de84e24837c5f12f2d2aedc191f440bc29c82435d",
+   "fit_sha256": "2a122d3abc01fdc5c452430927586ddb6a1f27c00be5fb1e0acc1cd9759f3bb4",
    "fits_reader": null,
    "image": {
     "alt": "Seeed reBot DevArm, 1 mm on both fingers of the open gripper",
@@ -3490,7 +3490,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/seeed-rebot-2mm.json",
-   "fit_sha256": "0845bf8143c9ad2c097bfa006eedd4a441a8a1b5a2ec78c3658aff2207ae8b5b",
+   "fit_sha256": "411fc26b3e7a64da10e5206181e21ea4e79ec7b14d12a03f648d8f9bb370503d",
    "fits_reader": null,
    "image": {
     "alt": "Seeed reBot DevArm, 2 mm on both fingers of the open gripper",
@@ -3531,7 +3531,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/seeed-rebot-3mm.json",
-   "fit_sha256": "3d8cd7ce26c59987852d8dab6c7b58b7d279305f889be3528e892b453f981836",
+   "fit_sha256": "d8ee8182e4b5383122be117ea48c9ccbeb79833eb8c9198f021f96da88d62fb4",
    "fits_reader": null,
    "image": {
     "alt": "Seeed reBot DevArm, 3 mm on both fingers of the open gripper",
@@ -3736,7 +3736,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/ufactory-xarm-1.5mm.json",
-   "fit_sha256": "b1d792d5a658b4933cb6722df9e8cfeac4c92275d6c69838820ba7cf75246d62",
+   "fit_sha256": "3727cc5673f176e91e7883188b7d6d80fdc1688c73f917225e66e94bb55f6e49",
    "fits_reader": null,
    "image": {
     "alt": "xArm Gripper, 1.5 mm on both fingers of the open gripper",
@@ -3777,7 +3777,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/ufactory-xarm-1mm.json",
-   "fit_sha256": "c148bbe404ada3b551bdf6e6d784d78b90041fc28f095cf540985a54b2f22e2e",
+   "fit_sha256": "32e7783200d19d2c14c363cc2f79214dbc11a321556347777248b21683d72a2e",
    "fits_reader": null,
    "image": {
     "alt": "xArm Gripper, 1 mm on both fingers of the open gripper",
@@ -3818,7 +3818,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/ufactory-xarm-2mm.json",
-   "fit_sha256": "fdb1b4a97c1c68fa31d0f58156594c88e3b9ffb6e3d355e18463cb09dfa50c1e",
+   "fit_sha256": "87c7482176b478254075c389863815044121a09c95c2293ccb96e164c901cd1e",
    "fits_reader": null,
    "image": {
     "alt": "xArm Gripper, 2 mm on both fingers of the open gripper",
@@ -3859,7 +3859,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/ufactory-xarm-3mm.json",
-   "fit_sha256": "cf619a4c5df6176b6aa5c3af4b7719184fbc496fa80b930b7f6095c95f4ecad2",
+   "fit_sha256": "6d320eb287d1d6981b606f9a18ae17e2a99470aa8b6abe429fff25033e88a6c6",
    "fits_reader": null,
    "image": {
     "alt": "xArm Gripper, 3 mm on both fingers of the open gripper",
@@ -3900,7 +3900,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-concave-tip13.8-2mm.json",
-   "fit_sha256": "697a7c706a305155f1475f5ca469a14d66cafcdb5f66b793c113a456c319c66d",
+   "fit_sha256": "cff8a9a55ab51b09150191a63eb149db3c4d4173498a73dca6fbbeec807d6735",
    "fits_reader": null,
    "image": {
     "alt": "UMI concave arc tip, 13.8 mm on the part",
@@ -3941,7 +3941,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-concave-tip17.8-2mm.json",
-   "fit_sha256": "00f62148f01854e44fb2ff13f558e588499fe8521bcd0f15a14b4571ff4801c4",
+   "fit_sha256": "0d68065a81f1e638b0c1d6325dd0f338afe594bfce4469201e48aec2c0cfd89e",
    "fits_reader": null,
    "image": {
     "alt": "UMI concave arc tip, 17.8 mm on the part",
@@ -3982,7 +3982,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-concave-tip21.8-2mm.json",
-   "fit_sha256": "12309dd06465e9ec332349eac69b64c30c3151d6751d298751ef021f0f56549a",
+   "fit_sha256": "4268d38df2d4dd5b6799056384aaa57d10f1747ddf1b4fc24f9a900cc574b1bb",
    "fits_reader": null,
    "image": {
     "alt": "UMI concave arc tip, 21.8 mm on the part",
@@ -4023,7 +4023,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-concave-tip5.8-2mm.json",
-   "fit_sha256": "b4c9ee4e2bbdda28b0164585a91f04c9b2c6fb561d31db391e64343bd54be288",
+   "fit_sha256": "06c17524058333ca7296b4f1dcc0758eec97da6861a038bd6376baa5caccae03",
    "fits_reader": null,
    "image": {
     "alt": "UMI concave arc tip, 5.8 mm on the part",
@@ -4064,7 +4064,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-concave-tip9.8-2mm.json",
-   "fit_sha256": "fae25b3e421d1be86c149be8dd12c812ae93e6aaf7caef864daca673da7ceaf9",
+   "fit_sha256": "7b50a33354625b1121c93ff3b34e45e244cd696e7d6f4b05863bc659b7d54efb",
    "fits_reader": null,
    "image": {
     "alt": "UMI concave arc tip, 9.8 mm on the part",
@@ -4105,7 +4105,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-convex-tip13.8-2mm.json",
-   "fit_sha256": "501883c3b1c702250073113dd24b4101a6c199a2b390e9db10d6fe0459b73882",
+   "fit_sha256": "ddde98a44097df1bb5ad71cec660143899d3c40891f74a5f8561d71a9d4daf76",
    "fits_reader": null,
    "image": {
     "alt": "UMI convex arc tip, 13.8 mm on the part",
@@ -4146,7 +4146,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-convex-tip17.8-2mm.json",
-   "fit_sha256": "84e1a9a55c8a2dcffc154f577aef9ebca8bd39aa1a702de1886f58c321aacdea",
+   "fit_sha256": "af80ff977e06c05ea52485b24287da45bb7098b910e492eee2d11bf62ef19acd",
    "fits_reader": null,
    "image": {
     "alt": "UMI convex arc tip, 17.8 mm on the part",
@@ -4187,7 +4187,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-convex-tip21.8-2mm.json",
-   "fit_sha256": "7ebb307c184e62a95bb03dafea75a098696eab7549dc189fc428882778de4990",
+   "fit_sha256": "672868be7ce7931c34ccb0ad10f5c7a09ce36ba776d6561021e84ba44051c75c",
    "fits_reader": null,
    "image": {
     "alt": "UMI convex arc tip, 21.8 mm on the part",
@@ -4228,7 +4228,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-convex-tip5.8-2mm.json",
-   "fit_sha256": "82f34d52e6478f96eba47b46c2f1a86c243b5431c5ac03ebbec8f4b3ea6397f0",
+   "fit_sha256": "4e172de4b8b77be777e93f28da15612fece6b87d17ce84d7d63efb43e92edcfd",
    "fits_reader": null,
    "image": {
     "alt": "UMI convex arc tip, 5.8 mm on the part",
@@ -4269,7 +4269,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-convex-tip9.8-2mm.json",
-   "fit_sha256": "05a2d954ff60a774483869f40d78433727586057bc276f074276d01e4409b58b",
+   "fit_sha256": "86356dc553a540c36458a6742e89147421def75d03c3eed9d3e5c281fd2e3b5d",
    "fits_reader": null,
    "image": {
     "alt": "UMI convex arc tip, 9.8 mm on the part",
@@ -4310,7 +4310,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-finray-1.5mm.json",
-   "fit_sha256": "3aceb44f47f00bdc2ae3ebd0ee533e436c7e95141f647d4ea9d05daff4527023",
+   "fit_sha256": "0918751bac6e4e0c17a00a12ca0b6513147c91b3e791bd02eee00375fad8683d",
    "fits_reader": null,
    "image": {
     "alt": "UMI Fin-Ray Gripper, 1.5 mm on the part",
@@ -4351,7 +4351,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-finray-1mm.json",
-   "fit_sha256": "2c722f206082dc81c1783214a59b6d4f12fb5ec3fbadccd7ebc33763909b7a08",
+   "fit_sha256": "16e305699fe90205f1046c4c26c2a8ece454fb19223e39ab775a54754bf742be",
    "fits_reader": null,
    "image": {
     "alt": "UMI Fin-Ray Gripper, 1 mm on the part",
@@ -4392,7 +4392,7 @@
    ],
    "fill": 0.5,
    "fit": "../vendor/umi/default-fit.json",
-   "fit_sha256": "76cf220c09eece5330a7eac4b87a02065929711511791995ba00465b92b465e7",
+   "fit_sha256": "66551d77d6edfe7fa03690169abad96c66e640a7415e6ce723a2f149eeb89ba1",
    "fits_reader": null,
    "image": {
     "alt": "UMI Fin-Ray Gripper, 2 mm on the part",
@@ -4433,7 +4433,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-finray-3mm.json",
-   "fit_sha256": "c113842b29b8294e552c776f95dc2d2e0aa6dada0224f3b0152d14000f2ce24c",
+   "fit_sha256": "5ed56512f2a336a24fb7c25fed632cd5ae817283358e0591456ec46d26124e89",
    "fits_reader": null,
    "image": {
     "alt": "UMI Fin-Ray Gripper, 3 mm on the part",
@@ -4474,7 +4474,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-pointed-tip2-2mm.json",
-   "fit_sha256": "1c829179e5c7a3c91459262d12da49433e75725674c1df60674239db1d4753f1",
+   "fit_sha256": "1e3eb1d090e0919bfc09177961930fc45f6fd7bac6d3b397e1085f3bf3145fa9",
    "fits_reader": null,
    "image": {
     "alt": "UMI pointed tip, 2 mm on the part",
@@ -4515,7 +4515,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-convex-tip13.8-2mm.json",
-   "fit_sha256": "82c357a51edd2921872047af90572d22f5d5f64c493129f3e2ce95fb25d86528",
+   "fit_sha256": "29625eee24371380e8de98757e0811a098bf23bf9b2d9f09be865986c1f0c8ce",
    "fits_reader": null,
    "image": {
     "alt": "UMI short convex, 13.8 mm on the part",
@@ -4556,7 +4556,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-convex-tip17.8-2mm.json",
-   "fit_sha256": "bc099df7cdd514f18e0055505dbc663f5245b1ba9b95c077410689b8afd57799",
+   "fit_sha256": "6f0eda5a0f6676b1021bbc1beb15597ac080a7a3a154514a04971a0a5aaddca1",
    "fits_reader": null,
    "image": {
     "alt": "UMI short convex, 17.8 mm on the part",
@@ -4597,7 +4597,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-convex-tip21.8-2mm.json",
-   "fit_sha256": "c1e40d88726722408c75d98de79c4259f6b70d325a5f00aba28fbb32f7feac08",
+   "fit_sha256": "f65e0089264200a8c2e615bbb2bc6693226a0b26863621919d0d5d21b1fd9d96",
    "fits_reader": null,
    "image": {
     "alt": "UMI short convex, 21.8 mm on the part",
@@ -4638,7 +4638,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-convex-tip5.8-2mm.json",
-   "fit_sha256": "4277429cf7900fd6cd7f24118ae79e8f648c79fa643893342e665a8cb5710a5c",
+   "fit_sha256": "36f3c4c6766f751d3f1d87ef9c6e2d0a0c2212a837e132125658b0d9be55fccc",
    "fits_reader": null,
    "image": {
     "alt": "UMI short convex, 5.8 mm on the part",
@@ -4679,7 +4679,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-convex-tip9.8-2mm.json",
-   "fit_sha256": "60e25d8b36e4fe842bb254d7b566b9c22f1c2ec2be92191ecabd526bfd741a79",
+   "fit_sha256": "e96438216a271767910aa8a4ef7544c200e633c8e72bbf272679a71c688acc57",
    "fits_reader": null,
    "image": {
     "alt": "UMI short convex, 9.8 mm on the part",
@@ -4720,7 +4720,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-trap-tip13.8-2mm.json",
-   "fit_sha256": "04af8be0199ae869cfaac4b053aaa1d9775bacd2455e9717ee0e58ecb86ab59c",
+   "fit_sha256": "e09786265f469362aa1be6a5b2d350e103cfaed87982f0e6ea3c86ff391a916c",
    "fits_reader": null,
    "image": {
     "alt": "UMI short trapezoid, 13.8 mm on the part",
@@ -4761,7 +4761,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-trap-tip17.8-2mm.json",
-   "fit_sha256": "a6bd8b57071aebfc9022c257fe918c809bc5ca52f6aeaeab09a6fd4dc7037d2f",
+   "fit_sha256": "4a192ad9486a7d57077a4753d22763a11021d26cfcb21ca692c6891f655c3c3e",
    "fits_reader": null,
    "image": {
     "alt": "UMI short trapezoid, 17.8 mm on the part",
@@ -4802,7 +4802,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-trap-tip21.8-2mm.json",
-   "fit_sha256": "c30ffff492797bde4c0e4c3e1f9f5a42b18fa96f6ebcbe4f316bc9745161860e",
+   "fit_sha256": "f5a701ba5cd9bdb4106ef16ab6ba5d647286594347eae53efa5d8a8a130c0677",
    "fits_reader": null,
    "image": {
     "alt": "UMI short trapezoid, 21.8 mm on the part",
@@ -4843,7 +4843,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-trap-tip5.8-2mm.json",
-   "fit_sha256": "0f62f4f8ef9ae561aad243169ec43f34204c73d1cf3dd07e07d58c00f871879b",
+   "fit_sha256": "1d20390105b70437eddda21f5cc696ba46375a4abe183b234812e0f7fae16ee4",
    "fits_reader": null,
    "image": {
     "alt": "UMI short trapezoid, 5.8 mm on the part",
@@ -4884,7 +4884,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-short-trap-tip9.8-2mm.json",
-   "fit_sha256": "b768ffe44d3403f70ab1ab45dbef1b314f5894f814737f87769806b6cf8fb302",
+   "fit_sha256": "27da440c589a4f0a29b0b0552ef8108f6efae8f9d02c45aa27b0ee5df1ca095c",
    "fits_reader": null,
    "image": {
     "alt": "UMI short trapezoid, 9.8 mm on the part",
@@ -4925,7 +4925,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-trap-tip13.8-2mm.json",
-   "fit_sha256": "dda165dfdbce91faab3aa22c59f29d722e328340fbe03bea4f426b34bb323f2e",
+   "fit_sha256": "67266d028141042c45a6987aa65bd7e8d33772372d9a26dd42f313c9465c4a2c",
    "fits_reader": null,
    "image": {
     "alt": "UMI trapezoid tip, 13.8 mm on the part",
@@ -4966,7 +4966,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-trap-tip17.8-2mm.json",
-   "fit_sha256": "706984d207f8f57ba14286b115fac1b6e0fe2c4f1064c5b9674246e77d7bdb35",
+   "fit_sha256": "fea9cba68fc2f0e062cde92d6b04b546f2cee51f572590ea52b9e470968fd979",
    "fits_reader": null,
    "image": {
     "alt": "UMI trapezoid tip, 17.8 mm on the part",
@@ -5007,7 +5007,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-trap-tip21.8-2mm.json",
-   "fit_sha256": "ac776223d3e2164d8edf66e5a67fa9bdf2fde54ea8e51a0f9afa24ac22721650",
+   "fit_sha256": "665a78c9f4fc7d4e30236cadf4f85ccea1799e5ce0cd82c2fb0ab6a4c0ce97c7",
    "fits_reader": null,
    "image": {
     "alt": "UMI trapezoid tip, 21.8 mm on the part",
@@ -5048,7 +5048,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-trap-tip5.8-2mm.json",
-   "fit_sha256": "1b243db005edbc15eca61778c24c6aa55664be067e8a526068f53b851d98b452",
+   "fit_sha256": "607231ce0f8504b85b33af923ffcc6cdf4bbbada941e1f6810f3166730f59bbd",
    "fits_reader": null,
    "image": {
     "alt": "UMI trapezoid tip, 5.8 mm on the part",
@@ -5089,7 +5089,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/umi-trap-tip9.8-2mm.json",
-   "fit_sha256": "a75d96b4051ef391bda16fe926e34fd0075a4ca20622940e5d7f0f9bd54b7605",
+   "fit_sha256": "38e1368e3388878b31dca58650f61d4d42e385ef48f071a11219fa4db72b8de9",
    "fits_reader": null,
    "image": {
     "alt": "UMI trapezoid tip, 9.8 mm on the part",
@@ -5130,7 +5130,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex1-1.5mm.json",
-   "fit_sha256": "dd7bc613a86064506b8462e3a3b5c4714b562197e354d584cd78faf4c63d0c1c",
+   "fit_sha256": "7d500fe95edfb1065294855785d04ba454e60a84f4005c2210900363f48da141",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex1-1, 1.5 mm on both fingers of the open gripper",
@@ -5171,7 +5171,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex1-1mm.json",
-   "fit_sha256": "4976be3db717d573ee31ee4f733ec56a3565aa5fa4d912c88e6578acbe53f026",
+   "fit_sha256": "d228d739d374ca40873eeded44099979da7cc9d10d25e8948610b37a1db3bbc3",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex1-1, 1 mm on both fingers of the open gripper",
@@ -5212,7 +5212,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex1-2mm.json",
-   "fit_sha256": "bb3391b7150caa29c6c8a370e471c9864cf4584143d41e1161283a3a40beea47",
+   "fit_sha256": "33751ad6f1a3a90fafe64116d783969527406549583c6fbc8c3cbd23484b78e3",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex1-1, 2 mm on both fingers of the open gripper",
@@ -5253,7 +5253,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex1-3mm.json",
-   "fit_sha256": "43ba47a0c4c188bb084baee5372595f0f71f4b9838f995e85aaaef58efaad742",
+   "fit_sha256": "1ff03780bb4d080d0a98bd20e8d7436ef3da8d16261e680d68cdc95e888f73a8",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex1-1, 3 mm on both fingers of the open gripper",
@@ -5294,7 +5294,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex3-1.5mm.json",
-   "fit_sha256": "70e3b694d5c9789731d0fbafd8c771ce5cddab94c4e4699a0daed2dc87922b00",
+   "fit_sha256": "ffe37c77436816a834894478afc9a125a50a31fba5d8aee3de15f23119cc85cb",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex3-1, 1.5 mm on the three fingertips of the open hand",
@@ -5335,7 +5335,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex3-1mm.json",
-   "fit_sha256": "3c9b3239ede0a413ba4ab17d9cb6fec3b6aba81f7e8b2b815d6c7db4a9f01207",
+   "fit_sha256": "4fa1f2501d2eaf52d5b31fa67a1af06d8353ae9da98ce8217e8a697ad20d5e0f",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex3-1, 1 mm on the three fingertips of the open hand",
@@ -5376,7 +5376,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex3-2.5mm.json",
-   "fit_sha256": "33904fa2ee2ac3edf482f7fe124904cfa78888a996c142ac5080f3a01990b1ce",
+   "fit_sha256": "71c8ef7f580ef36eebd51d96daa01d30c3bdf8eda8a5a92419e2ecd607a5a718",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex3-1, 2.5 mm on the three fingertips of the open hand",
@@ -5417,7 +5417,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/unitree-dex3-2mm.json",
-   "fit_sha256": "0198dbcb8c3aebd572cb889cf3b07d197bb4f2880641ee196b58ca253b277bd4",
+   "fit_sha256": "3bfa0efe9053572aa23e87fdc013735e344e2afa821c6849efee986b91399455",
    "fits_reader": null,
    "image": {
     "alt": "Unitree Dex3-1, 2 mm on the three fingertips of the open hand",
@@ -5622,7 +5622,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/yubi-gripper-1.5mm.json",
-   "fit_sha256": "c13881b491cf59b783b7211ab55b1c12fdeda30e0fd223e005026a927f26bc8f",
+   "fit_sha256": "12706e3f0e905389e992a2c374b65463255dc388e776a4ec389c35deab3e78c3",
    "fits_reader": null,
    "image": {
     "alt": "YUBI Gripper, 1.5 mm on both fingertips of the open gripper",
@@ -5663,7 +5663,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/yubi-gripper-1mm.json",
-   "fit_sha256": "013a6233109811bdc69ccffbfc5a0dea090ea5aba48c6f2b5d3997bc7f1205c9",
+   "fit_sha256": "59f8ad648ad34bb07f2e213fd7c9264e5b67b8f201bf2f22d6f9cd5734218ea1",
    "fits_reader": null,
    "image": {
     "alt": "YUBI Gripper, 1 mm on both fingertips of the open gripper",
@@ -5704,7 +5704,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/yubi-gripper-2.5mm.json",
-   "fit_sha256": "f4a5675600b1fb2a266d7b2d66047e4ba8d95f42535bf64efd72ee3b23b51d6a",
+   "fit_sha256": "8c5085ebf7bf085bc5fb7a8eb51d9a316bd6bd3e2add15ff824c4c7d46f1b454",
    "fits_reader": null,
    "image": {
     "alt": "YUBI Gripper, 2.5 mm on both fingertips of the open gripper",
@@ -5745,7 +5745,7 @@
    ],
    "fill": 0.5,
    "fit": "fits/yubi-gripper-2mm.json",
-   "fit_sha256": "5bfd443c0a037cad9b48828cb707bc354cc485ea9917907fe7b1b9635e7d975c",
+   "fit_sha256": "529c123eb3d5bc759875d6561c80f968d813cefcb63054e879c89be889354a81",
    "fits_reader": null,
    "image": {
     "alt": "YUBI Gripper, 2 mm on both fingertips of the open gripper",

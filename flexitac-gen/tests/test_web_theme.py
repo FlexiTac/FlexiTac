@@ -50,6 +50,12 @@ DARK = ':where(:root[data-theme="dark"]) '
 # The drawings' areas, and the figures' controls over them (2026-11-06: in their frames, the stacked card's outside its
 # .stacked-canvas), in the light palette in every scheme.
 LIGHTBOXES = (".cad-view-wrap", ".canvas-wrap", ".stacked-canvas", ".cad-flat", ".figure-tools", ".figure-reset")
+# Since the UI review of 2026-12-14 (8.1, the second step) the 3D views are dark stages in the dark look: the 3D view
+# with its pills and the stacked card's two figures with their controls take the dark shell's palette again (the rule
+# that names each, by its lightbox); the 2D drawings (.canvas-wrap, .cad-flat) and a figure's controls on them stay light.
+STAGES = {".cad-view-wrap": DARK + ".cad-view-wrap", ".stacked-canvas": DARK + ".stacked-canvas",
+          ".figure-tools": DARK + ".stack-figure .figure-tools", ".figure-reset": DARK + ".stack-figure .figure-reset"}
+PAPER = (".canvas-wrap", ".cad-flat", ".figure-tools", ".figure-reset")
 
 
 # --- a small CSS reader: rules with their selectors, declarations and enclosing at-rules ------------------------------
@@ -246,11 +252,12 @@ def _holds(condition, media):
     return True
 
 
-def palette(rules, media, target=":root"):
+def palette(rules, media, target=":root", staged=None):
     """The custom properties ``target`` gets for ``media`` (and its "theme", the toggle's: "dark" or none), in source
-    order (later rules win), var() resolved."""
+    order (later rules win), var() resolved; ``staged``, the dark look's selector of a stage (STAGES), counts in dark."""
     tokens = {}
     targets = {target} | ({DARK_ROOT} if target == ":root" and media.get("theme") == "dark" else set())
+    targets |= {staged} if staged and media.get("theme") == "dark" else set()
     for rule in rules:
         if targets & set(rule.selectors) and all(_holds(condition, media) for condition in rule.conditions):
             tokens.update({name: value for name, value, _ in rule.declarations if name.startswith("--")})
@@ -293,6 +300,9 @@ TEXT_PAIRS = (
 # the light --bg), the chosen tool link blue on the selection tint, Remove model the error red.
 LIGHTBOX_TEXT_PAIRS = [("--text", ("--material", "--bg")), ("--text-2", ("--material", "--bg")), ("--error", ("--material", "--bg")),
                        ("--link", ("--accent-tint", "--material", "--bg")), ("--error", ("--error-tint", "--material", "--bg"))]
+# The same on the dark stage: the pills' material over the view's dark ground (.cad-view's in dark, "--stage" here).
+# There the chosen tool is the text colour on its tint (the link blue would be 4.14 on it).
+STAGE_TEXT_PAIRS = [("--text" if fg == "--link" else fg, tuple("--stage" if layer == "--bg" else layer for layer in bg)) for fg, bg in LIGHTBOX_TEXT_PAIRS]
 # Control edges, the focus ring and the drawn marks of state (WCAG 1.4.11, 3:1).
 EDGE_PAIRS = (
     [(fg, bg) for fg in ("--control-border", "--focus", "--text-3") for bg in SURFACES]
@@ -511,9 +521,13 @@ class ThemeFileTests(unittest.TestCase):
 
     def test_palette_contrast_light_and_dark(self):
         failures, measured = [], 0
+        stage = [value for selector, name, value in self._declared(lambda name: name == "background") if selector == DARK + ".cad-view"]
+        self.assertEqual(stage, ["#2b2b2f"], "the 3D view's dark ground")
         for label, media in MEDIA.items():
+            staged = dict(palette(self.rules, media, ".cad-view-wrap", STAGES[".cad-view-wrap"]), **{"--stage": stage[0]})
             for where, tokens, extra in (("the page", palette(self.rules, media), []),
-                                         ("the lightboxes", palette(self.rules, media, ".cad-view-wrap"), LIGHTBOX_TEXT_PAIRS)):
+                                         ("the lightboxes", palette(self.rules, media, ".canvas-wrap"), LIGHTBOX_TEXT_PAIRS),
+                                         ("the 3D view", staged, STAGE_TEXT_PAIRS if media.get("theme") == "dark" else LIGHTBOX_TEXT_PAIRS)):
                 for pairs, floor in ((TEXT_PAIRS + extra, 4.5), (EDGE_PAIRS, 3.0)):
                     for fg, bg in pairs:
                         ratio = contrast(_resolve_pair_colour(tokens, fg), _resolve_pair_colour(tokens, bg))
@@ -522,6 +536,96 @@ class ThemeFileTests(unittest.TestCase):
                             failures.append("%s, %s: %s on %s is %.2f (under %.1f)" % (label, where, fg, bg, ratio, floor))
         self.assertEqual(failures, [])
         self.assertGreater(measured, 600)
+
+    def test_a_segmented_switch_s_chosen_label_is_one_weight_bolder(self):
+        # The UI review of 2026-12-14 (section 8): the white thumb alone is 1.15:1 on the grey track, so the chosen
+        # segment's label is one weight bolder than the others', in the figure switches and the look bar (the Library's
+        # pitch and view switches: test_library).
+        def weight(selector):
+            values = [value for rule in self.rules if selector in rule.selectors and not rule.conditions
+                      for name, value, _ in rule.declarations if name == "font-weight"]
+            return int(values[-1])
+        for rest, chosen in ((".preview-tabs button", '.preview-tabs button[aria-selected="true"]'),
+                             (".mode-switch button", '.mode-switch button[aria-pressed="true"]'),
+                             (".look-bar button", '.look-bar button[aria-pressed="true"]')):
+            self.assertEqual((weight(rest), weight(chosen)), (500, 600), chosen)
+
+    def test_radii_three_steps_and_the_pill(self):
+        # The UI review of 2026-12-14 (section 8): 8 px for controls, 12 px for the floating panels and inset groups,
+        # 18 px for cards, and the pill; the 3D view's three material panels (14, 19 and 16 px before) and the chosen
+        # proposal's card (10 px) take the 12 px step at every width, the camera's buttons the controls' 8 px.
+        root = {name: value for rule in self.rules if list(rule.selectors) == [":root"] and not rule.conditions for name, value, _ in rule.declarations}
+        self.assertEqual([root[name] for name in ("--r-sm", "--r-md", "--r-lg", "--r-pill")], ["8px", "12px", "18px", "980px"])
+        def radii(selector):
+            return {value for rule in self.rules if selector in rule.selectors for name, value, _ in rule.declarations if name == "border-radius"}
+        for selector in (".cad-view-tools", ".cad-views", ".cad-status", ".cad-card"):
+            self.assertEqual(radii(selector), {"var(--r-md)"}, selector)
+        self.assertEqual(radii(".cad-workspace .cad-views button"), {"var(--r-sm)"})
+
+    def test_one_off_look_no_fainter_than_before(self):
+        # The UI review of 2026-12-14 (section 8): one look for a button that is off, the grey ground and its text,
+        # Generate sensor's white outlined pill gone; the text on that ground no fainter than either look was (Generate
+        # sensor 3.62 light and 4.27 dark, the grey ones 2.97 and 2.75).
+        floors = {"light": 3.62, "dark": 4.27}
+        for label, floor in floors.items():
+            tokens = palette(self.rules, MEDIA[label])
+            ratio = contrast(_resolve_pair_colour(tokens, "--disabled-text"), _resolve_pair_colour(tokens, "--disabled-bg"))
+            self.assertGreaterEqual(round(ratio, 2), floor, label)
+        def declared(selector):
+            return {name: value for rule in self.rules if selector in rule.selectors and not rule.conditions for name, value, _ in rule.declarations}
+        for selector in (".cad-workspace .cad-quick button.cad-quick-generate:disabled", ".download-actions button.download-main:disabled"):
+            off = declared(selector)
+            self.assertEqual((off.get("background"), off.get("color"), off.get("border-color")),
+                             ("var(--disabled-bg)", "var(--disabled-text)", "var(--disabled-bg)"), selector)
+        self.assertEqual({name: value for name, value in declared(".primary:disabled").items() if name in ("background", "color")},
+                         {"background": "var(--disabled-bg)", "color": "var(--disabled-text)"})
+        for selector in (".download-actions button:disabled", ".cad-workspace button:not(.primary):disabled"):
+            off = declared(selector)
+            self.assertEqual((off.get("background-color"), off.get("color"), off.get("border-color")),
+                             ("var(--disabled-bg)", "var(--disabled-text)", "var(--disabled-bg)"), selector)
+
+    def test_two_shadows_the_card_s_and_the_float_s(self):
+        # The UI review of 2026-12-14 (section 8): two shadows, --shadow-card and --shadow-float; no rule draws one of
+        # its own (rings of a hairline, an edge or a mark are no shadow), and --shadow-thumb is left to the header's
+        # mode switch alone (the header is not part of that change).
+        library, _ = parse_css((ROOT / "web" / "library.css").read_text(encoding="utf-8"))
+        own, thumb = [], []
+        for rules in (self.rules, library):
+            for selector, name, value in self._declared(lambda name: name == "box-shadow", rules):
+                if "--shadow-thumb" in value:
+                    thumb.append(selector)
+                if "rgba(" in value or "#" in value:
+                    own.append((selector, value))
+        self.assertEqual(own, [])
+        self.assertEqual(thumb, [".mode-picker input:checked + span"])
+
+    def test_three_button_heights(self):
+        # The UI review of 2026-12-14 (section 8): 44 px the primary, 36 px every other button, 28 px only inside a
+        # figure (the 3D view's camera, the zoom, Reset view).
+        def height(selector):
+            values = [value for rule in self.rules if selector in rule.selectors and not rule.conditions
+                      for name, value, _ in rule.declarations if name == "min-height"]
+            return values[-1]
+        self.assertEqual(height(".primary"), "44px")
+        for selector in (".download-actions button", ".mask-note button", ".drc-bar button", ".stale-banner button", ".cad-workspace button:not(.primary)",
+                         '.cad-filebar input[type="file"]::file-selector-button', ".cad-workspace .cad-border-bar button",
+                         ".cad-workspace .cad-download-actions button", ".cad-workspace .cad-quick button.cad-shrink"):
+            self.assertEqual(height(selector), "36px", selector)
+        for selector in (".cad-workspace .cad-views button", ".zoom-tools button", ".figure-reset"):
+            self.assertEqual(height(selector), "28px", selector)
+
+    def test_two_disclosure_looks(self):
+        # The UI review of 2026-12-14 (section 8): a section's row (Advanced Customization in both modes, Design checks:
+        # 17 px semibold in the text colour, the grey arrow) and the small inline one (link-blue text, its arrow
+        # currentColor); Diagnostics, grey before, is the inline one.  More options stays 15 px (the owner's request).
+        def declared(selector):
+            return {name: value for rule in self.rules if selector in rule.selectors and not rule.conditions for name, value, _ in rule.declarations}
+        self.assertEqual(declared(".cad-diagnostics > summary").get("color"), "var(--link)")
+        self.assertEqual(declared(".cad-diagnostics > summary::before").get("background-color"), "currentColor")
+        for selector in (".cad-customize > summary",):
+            row = declared(selector)
+            self.assertEqual((row.get("color"), row.get("font-size"), row.get("font-weight")), ("var(--text)", "17px", "600"), selector)
+        self.assertEqual(declared("#cadConfigMore > summary").get("font-size"), "15px")
 
     def test_the_footer_takes_the_page_s_palette_and_type(self):
         # The FlexiTac team's footer (the user's request of 2026-11-15: like Awesome-FlexiTac's, "但色系和颜色要更consistent to
@@ -559,14 +663,34 @@ class ThemeFileTests(unittest.TestCase):
         self.assertNotEqual(light["--surface"], dark["--surface"], "the shell has a dark palette")
         self.assertEqual(light["--card"], "#fff", "Photo's cutouts are filled with --card")
         self.assertLessEqual(set(dark), set(light), "every dark token has its light value (the lightboxes declare those)")
-        for box in LIGHTBOXES:
+        for box in PAPER:  # the 2D drawings, and a figure's controls where no stage's rule reaches them
             for light_media, dark_media in (("light", "dark"), ("light, more contrast", "dark, more contrast")):
                 with self.subTest(box=box, scheme=dark_media):
                     self.assertEqual(palette(self.rules, MEDIA[dark_media], box), palette(self.rules, MEDIA[light_media], box))
                     self.assertEqual(palette(self.rules, MEDIA[dark_media], box)["--surface"], "#fff")
+        # The stages (2026-12-14): light as every lightbox in the light look; in dark the dark shell's palette, token by
+        # token, in more contrast too.
+        for box, staged in STAGES.items():
+            for light_media, dark_media in (("light", "dark"), ("light, more contrast", "dark, more contrast")):
+                with self.subTest(stage=box, scheme=dark_media):
+                    self.assertEqual(palette(self.rules, MEDIA[light_media], box, staged), palette(self.rules, MEDIA[light_media], box))
+                    on_stage = palette(self.rules, MEDIA[dark_media], box, staged)
+                    shell = palette(self.rules, MEDIA[dark_media])
+                    self.assertEqual(on_stage, {name: shell[name] for name in on_stage})
+                    self.assertEqual((on_stage["--surface"], on_stage["--bg"]), ("#1c1c1e", "#121214"))
         schemes = {(rule.selectors, rule.conditions): value for rule in self.rules for name, value, _ in rule.declarations if name == "color-scheme"}
         self.assertEqual(schemes.get(((":root",) + LIGHTBOXES, ())), "light")
-        self.assertEqual(schemes.get(((DARK_ROOT,), ())), "dark")
+        self.assertEqual(schemes.get(((DARK_ROOT,) + tuple(STAGES.values()), ())), "dark")
+        # Every rule that gives the dark shell a token gives it to the stages (more contrast, less transparency, no blur).
+        for rule in self.rules:
+            if DARK_ROOT in rule.selectors and any(name.startswith("--") for name, _, _ in rule.declarations):
+                self.assertEqual(rule.selectors, (DARK_ROOT,) + tuple(STAGES.values()), rule)
+        # Their grounds: the 3D view's (viewer.js reads it, with the two inks that cross it) and the figures' gradient.
+        dark_rules = {(selector, name): value for selector, name, value in self._declared(lambda name: True) if selector.startswith(DARK)}
+        self.assertEqual(dark_rules.get((DARK + ".cad-view", "--cad-ink-outline")), "#8ab4ff")
+        self.assertEqual(dark_rules.get((DARK + ".cad-view", "--cad-ink-leave")), "#c7a6ff")
+        self.assertEqual(dark_rules.get((DARK + ".cad-tools input:checked + span", "color")), "var(--text)")
+        self.assertIn("radial-gradient(", dark_rules.get((DARK + ".stacked-canvas", "background-image"), ""))
         self.assertEqual(dark["--surface"], "#1c1c1e", "the dark palette is the toggle's")
         # Every token the theme uses is defined (by its palette or by styles.css).
         defined = set(light) | {name for rule in self.rules + self.styles_rules for name, _, _ in rule.declarations if name.startswith("--")}
@@ -574,12 +698,26 @@ class ThemeFileTests(unittest.TestCase):
         self.assertEqual(used - defined, set())
 
     def test_the_3d_view_is_viewer_js_s_clear_colour(self):
+        # The view's ground is the sheet's: viewer.js reads .cad-view's background (cssGround) and falls back to GROUND,
+        # the same colour (UI review 2026-12-14, 8.1: a look is the style sheets' alone).
         viewer = (WEB / "cad" / "viewer.js").read_text(encoding="utf-8")
-        clear = re.findall(r"scene\.background\s*=\s*new THREE\.Color\(0x([0-9a-f]{6})\)", viewer)
+        self.assertIn("scene.background = new THREE.Color(cssGround(host));", viewer)
+        clear = re.findall(r"const GROUND = 0x([0-9a-f]{6});", viewer)
         self.assertEqual(len(clear), 1, clear)
         backgrounds = [value for selector, name, value in self._declared(lambda name: name in ("background", "background-color"))
                        if selector == ".cad-view"]
         self.assertEqual(backgrounds, ["#" + clear[0]])
+
+    def test_the_file_input_shows_only_its_button(self):
+        # The browser's own "No file chosen" (or the file's name) hidden beside Choose File (UI review 2026-12-14 4.6):
+        # the input's text at size 0, its button at the bar's 13 px; the drag hint beside it stays (gen.html).
+        own = {name: value for selector, name, value in self._declared(lambda name: name in ("font-size", "color"))
+               if selector == '.cad-filebar input[type="file"]'}
+        button = {name: value for selector, name, value in self._declared(lambda name: name == "font-size")
+                  if selector == '.cad-filebar input[type="file"]::file-selector-button'}
+        self.assertEqual(own, {"font-size": "0", "color": "transparent"})
+        self.assertEqual(button, {"font-size": "13px"})
+        self.assertIn('id="cadFileNote">or drag an STL file onto the 3D view below</p>', (WEB / "gen.html").read_text(encoding="utf-8"))
 
     def test_the_on_part_view_is_drawn_over_the_lightbox(self):
         # The sensor on the part (web/cad/onpart.js; 2026-11-05): a transparent renderer over its pane's light gradient
@@ -665,7 +803,9 @@ class ThemeFileTests(unittest.TestCase):
                     with self.subTest(script=path.name, line=number + 1):
                         self.assertTrue(ok, "a smooth scroll not guarded by prefers-reduced-motion: %s" % line.strip())
                     guarded += 1
-        self.assertGreaterEqual(guarded, 3, "main.js's three guided scrolls were seen")
+        # The guide's goTo and app.js's link to Downloads; the reveals after a fit and a sample's tap are at once since
+        # the UI review of 2026-12-14 (4.6), no smooth scroll left to guard.
+        self.assertGreaterEqual(guarded, 2, "the two guided scrolls were seen")
 
 
 class _Head(HTMLParser):
@@ -763,6 +903,28 @@ class ThemeToggleTests(unittest.TestCase):
                 tags = [tag if tag != "link" else attributes.get("rel") for tag, attributes in head]
                 self.assertLess(tags.index("script"), tags.index("stylesheet"), "before the style sheets")
                 self.assertEqual(sum(1 for tag, attributes, _, _ in page.elements if tag == "script" and attributes.get("src") == "static/theme.js"), 1)
+
+    def test_both_pages_carry_flexitac_s_grid_mark_as_a_local_favicon(self):
+        # The UI review of 2026-12-14 (8.2): the mark of FlexiTac's other sites (website's static/images/favicon.svg),
+        # a file of the tool's own, no request to another host.
+        mark = (WEB / "favicon.svg").read_text(encoding="utf-8")
+        self.assertTrue(mark.startswith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'))
+        self.assertEqual(re.findall(r"https?://[^\"]*", mark), ["http://www.w3.org/2000/svg"], "no other URL")
+        self.assertIsNone(re.search(r"href|url\(|<script|<image|on\w+=", mark))
+        self.assertIn('fill="#e59a55"', mark)
+        for name, html in self.html.items():
+            with self.subTest(page=name):
+                page = _Head()
+                page.feed(html)
+                icons = [(attributes, in_head) for tag, attributes, in_head, _ in page.elements if tag == "link" and "icon" in (attributes.get("rel") or "")]
+                self.assertEqual(icons, [({"rel": "icon", "href": "static/favicon.svg", "type": "image/svg+xml"}, True)])
+                # The same mark before the header's name, its shapes the favicon's (the plate's class for its dark step),
+                # hidden from screen readers: the title's text stays "FlexiTac-Gen".
+                h1 = re.search(r"        <h1>(<svg [^>]*>)(.*?)</svg>FlexiTac-Gen</h1>\n", html)
+                self.assertIsNotNone(h1)
+                self.assertEqual(h1.group(1), '<svg class="masthead-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">')
+                self.assertEqual(h1.group(2).replace(' class="masthead-mark-plate"', ""), mark[mark.index(">") + 1:mark.rindex("</svg>")])
+        self.assertIn(':where(:root[data-theme="dark"]) .masthead-mark-plate { fill:#2c2c2e; }', self.sheets["theme.css"])
 
     def test_the_toggle_is_the_same_button_on_both_pages_before_the_community_links(self):
         blocks = []

@@ -69,9 +69,9 @@ IDENTITY = {
 # sha256 of the canonical JSON of {"format", "units", "boards"} (= derived-layout.json without its newline).
 LAYOUT_SHA256 = "914562a3250e71a4d207e7aba9bc0c1bca070fb5a693801d014b2bd61926257e"
 ARTIFACTS = {
-    "top_fpc_gerber_zip": (f"{BUILD_ID}-top-rows-direct-gerber.zip", 31473, "1cbce64d030b6186ad226202f15b8067e6501849c86cb1aed3a64d5d0f8dc529"),
-    "bottom_fpc_gerber_zip": (f"{BUILD_ID}-bottom-columns-direct-gerber.zip", 43579, "4a37eb34c0c30e40fbfb9ab5ba27fd8aa879997b0a5a60cdd52b922b30425366"),
-    "project_review_bundle_zip": (f"{BUILD_ID}-project-review.zip", 240524, "aec1b4c44f3fcf52bef6434b3569c4a6362c567812d6afe4e47369f2940a573a"),
+    "top_fpc_gerber_zip": (f"{BUILD_ID}-top-rows-direct-gerber.zip", 31603, "6a7eafc59e32b86c2062d36d3e76d55064e73494d77dc6c5062c8149325cb1f4"),
+    "bottom_fpc_gerber_zip": (f"{BUILD_ID}-bottom-columns-direct-gerber.zip", 43709, "ad39d2cfad0131691269fccc2863ccf4dbca0288b3b1b47370ce6b95270ca8cd"),
+    "project_review_bundle_zip": (f"{BUILD_ID}-project-review.zip", 241044, "a0cb5b8344b2385dbdea805c8f973d9a8e01c020a22eab13229b191d7c07a437"),
 }
 # Since 2026-10-24 (P5-diagonal-bus.md section 18) the default design is the diagonal Row bus with both sides: the Row
 # traces leave both ends of their rows (ROW_01, 03, ... on the stack's right), fan into a Row tail centred under the
@@ -104,6 +104,11 @@ ARTIFACTS = {
 # so each electrode has its own window (12 Row and 32 Column windows of 1.2 mm, one merged field window each before),
 # the electrode clearance 0.6 -> 1.0 mm; the design and with it the build id, its hashes, the layout digest and the
 # archives' digests and sizes.
+# Rewritten by the UI review of 2026-12-14 (3.8): ORDER_NOTES.txt says, under each board, the socket its tail goes into
+# on the FlexiTac reading board and what the firmware reads (exporters/direct_gerber.py _reading_board_note; the
+# sources had cited the 16-pin connector under "rows" whatever the design's lines).  The three archives' digests and
+# sizes (one line of 130 bytes in each board's notes, both in the bundle's and its copies of the two ZIPs); the build
+# id, its hashes, the layout and every measurement held.
 BOARDS = {
     "row": {
         "id": 'top_rows_fpc',

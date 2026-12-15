@@ -500,9 +500,16 @@ class FigureControlsTests(unittest.TestCase):
 
 
 class ScriptTests(unittest.TestCase):
-    def test_app_js_dispatches_the_two_cad_events_once(self) -> None:
+    def test_app_js_dispatches_the_three_cad_events_once(self) -> None:
         source = (WEB / "app.js").read_text(encoding="utf-8")
-        self.assertEqual(source.count("document.dispatchEvent("), 2)
+        self.assertEqual(source.count("document.dispatchEvent("), 3)
+        # The build (fpc:result), its clearing (fpc:cleared) and a Gerber ZIP saved (fpc:exported: the guide's step 3,
+        # UI review 2026-12-14 4.1), each once; main.js listens to each.
+        main = (WEB / "cad" / "main.js").read_text(encoding="utf-8")
+        for event in ("fpc:result", "fpc:cleared", "fpc:exported"):
+            with self.subTest(event=event):
+                self.assertEqual(source.count(f'document.dispatchEvent(new CustomEvent("{event}"'), 1)
+                self.assertEqual(main.count(f'document.addEventListener("{event}"'), 1)
         # app.js owns the template (payload() sends state.design.template_id): CAD mode asks through events.
         for event in ("fpc:mode", "fpc:template-info", "fpc:apply-design", "fpc:board-art"):
             with self.subTest(event=event):
@@ -792,8 +799,52 @@ class ScriptTests(unittest.TestCase):
         create = _js_function(viewer, "createViewer")[2]
         for text in ("toneMap(renderer);", "const lights = studioLights(scene, camera);",
                      "const look = {environment: studioFor(renderer), rotation: new THREE.Euler()};",
-                     'scene.background = new THREE.Color(0xf5f5f7);'):
+                     # The ground is the style sheet's (.cad-view's background), GROUND without one (UI review 2026-12-14, 8.1).
+                     'scene.background = new THREE.Color(cssGround(host));'):
             self.assertIn(text, create, text)
+        self.assertIn("const GROUND = 0xf5f5f7;", viewer)
+        self.assertIn("getComputedStyle(host).backgroundColor", _js_function(viewer, "cssGround")[2])
+        self.assertIn("getPropertyValue(`--cad-ink-${name}`)", _js_function(viewer, "cssInk")[2])
+        self.assertIn('.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});', create)
+        # UI review 2026-12-14, section 9.  A touch: a vertical swipe is the page's scroll (pan-y), a drag across turns the
+        # view once past the slop, the border's editing takes every touch; the arrow keys turn the view (Shift pans it), as
+        # the sensor on the part's; the base edge in long dashes and the leave markers rings (told by shape, not colour alone).
+        for text in ("const TOUCH_SLOP_PX = 6;", "const KEY_TURN_DEG = 5;", "const SIDE_DASH = [3, 1];", "const LEAVE_RING = 0.3;"):
+            self.assertIn(text, viewer, text)
+        for text in ('touchAction("pan-y");', 'touchAction(border.editing ? "none" : "pan-y");',
+                     "if (across >= TOUCH_SLOP_PX && across > along) touch.across = true;",
+                     "if (event.target !== host || event.altKey || event.ctrlKey || event.metaKey) return;",
+                     "const turn = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];",
+                     "else if (turn[0]) controls.rotateLeft(turn[0] * KEY_TURN_DEG * DEG);",
+                     "{dash: [SIDE_DASH[0] * dash, SIDE_DASH[1] * dash]}", "const ring = new THREE.Sprite(material);"):
+            self.assertIn(text, create, text)
+        self.assertNotIn("listenToKeyEvents", viewer)
+        # The hint under the pointer (4.3): the viewer tints the facets main.js gives it (never the selection's or the hidden
+        # ones), main.js walks the file's facets as the server grows a click's face and shows the hand; a mouse's only.
+        self.assertIn("for (const facet of model.hint) if (facet >= 0 && facet < model.facets && !model.hidden.has(facet)) fill(facet, COLORS.hinted);", create)
+        self.assertIn("    setMesh, clear, setSelection, setHint, setOutline,", viewer)
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        walk = _js_function(main, "hintFacets")[2]
+        self.assertIn("const [thetaD, thetaC] = presetValues();", walk)
+        self.assertIn("cad.hidden.has(next) || dot(list[i], next) < cosD || dot(seed, next) < cosC", walk)
+        at = _js_function(main, "hintAt")[2]
+        self.assertIn('at.type !== "mouse" || radioValue("cadTool") !== "grow"', at)
+        self.assertIn("if (!hit || cad.hidden.has(hit.facet) || isSelected(hit.facet)) { setHint(null); return; }", at)
+        self.assertIn("hint: cad.hint ? cad.hint.list.length : 0,", main)
+        self.assertNotIn("SphereGeometry(Math.max(0.6", viewer)
+        # The page's own figures (web/app.js): a 3D view turns once a touch goes across, a 2D view pans under a finger only
+        # while it is zoomed in; elsewhere a vertical swipe is the page's (styles.css).
+        app = (WEB / "app.js").read_text(encoding="utf-8")
+        for text in ("const TOUCH_SLOP_PX = 6;", 'pane.classList.toggle("is-zoomed", Boolean(zoom.view));',
+                     'if (event.pointerType === "touch" && !zoom.view) return;', 'held: event.pointerType === "touch"};',
+                     "if (!(across >= TOUCH_SLOP_PX && across > along)) return;"):
+            self.assertIn(text, app, text)
+        styles = (WEB / "styles.css").read_text(encoding="utf-8")
+        for text in (".zoom-pane { overflow:hidden; cursor:grab; touch-action:pan-y; user-select:none; }", ".zoom-pane.is-zoomed { touch-action:none; }",
+                     ".three-d-pane:has(.oblique-board) { cursor:grab; touch-action:pan-y; user-select:none; }",
+                     ".stacked-canvas:not(.is-plan):has(.assembly-camera) { cursor:grab; touch-action:pan-y; user-select:none; }"):
+            self.assertIn(text, styles, text)
+        self.assertEqual(re.findall(r"touch-action:none", styles), ["touch-action:none"])  # the zoomed 2D view alone
         for word in ("HemisphereLight", "DirectionalLight", "PointLight", "AmbientLight", "MeshPhongMaterial", "scene.environment", "shadowMap",
                      "setAnimationLoop"):
             self.assertNotIn(word, viewer, word)
@@ -814,12 +865,15 @@ class ScriptTests(unittest.TestCase):
         statements = [line.strip() for line in render.splitlines() if line.strip() and not line.strip().startswith("//")]
         self.assertEqual(statements, ["placeHandles();", "look.rotation.setFromQuaternion(camera.quaternion);", "lights.turn();",
                                       "lights.place(camera.position.distanceTo(controls.target));", "renderer.render(scene, camera);"])
-        # The markers: unlit, past the tone mapping, each made by markerMaterial or lineMaterial.
+        # The markers: unlit, past the tone mapping, each made by markerMaterial, lineMaterial or (the leave markers'
+        # rings, which face the camera: UI review 2026-12-14, section 9) spriteMaterial.
         self.assertIn("const markerMaterial = parameters => new THREE.MeshBasicMaterial({...parameters, toneMapped: false});", viewer)
         self.assertIn("const lineMaterial = parameters => new THREE.LineBasicMaterial({...parameters, toneMapped: false});", viewer)
+        self.assertIn("const spriteMaterial = parameters => new THREE.SpriteMaterial({...parameters, toneMapped: false});", viewer)
         self.assertEqual(viewer.count("new THREE.MeshBasicMaterial("), 1)
         self.assertEqual(viewer.count("new THREE.LineBasicMaterial("), 1)
-        self.assertNotRegex(viewer, r"new THREE\.(?!MeshStandardMaterial|MeshLambertMaterial|MeshNormalMaterial|MeshBasicMaterial|LineBasicMaterial)\w*Material\(")
+        self.assertEqual(viewer.count("new THREE.SpriteMaterial("), 1)
+        self.assertNotRegex(viewer, r"new THREE\.(?!MeshStandardMaterial|MeshLambertMaterial|MeshNormalMaterial|MeshBasicMaterial|LineBasicMaterial|SpriteMaterial)\w*Material\(")
         # A drag's material: the diffuse light alone, on a software renderer only, swapped in at a drag's start and out at
         # its end (OrbitControls' turn, a border handle's drag), never in render().
         self.assertEqual(viewer.count("new THREE.MeshLambertMaterial("), 1)
@@ -836,7 +890,8 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("dragging(false);", _js_function(viewer, "endDrag")[2])
         self.assertIn("mesh.userData.look = mesh.material;", _js_function(viewer, "setMesh")[2])
         self.assertIn("node.userData.look?.dispose();", _js_function(viewer, "dispose")[2])
-        self.assertGreaterEqual(viewer.count("markerMaterial({"), 8)
+        self.assertGreaterEqual(viewer.count("markerMaterial({"), 7)  # the base edge's tubes are tubes()' since 2026-12-14
+        self.assertEqual(viewer.count("spriteMaterial({"), 1)  # the leave markers' rings
         self.assertGreaterEqual(viewer.count("lineMaterial({"), 2)
         # A lost context: the studio made again for the part's material, the lost one dropped, never disposed; drawn again.
         restored = viewer[viewer.index('canvas.addEventListener("webglcontextrestored", () => {'):]
@@ -1034,6 +1089,98 @@ class ScriptTests(unittest.TestCase):
         main = (CAD / "main.js").read_text(encoding="utf-8")
         self.assertIn('askApp("fpc:apply-design"', main)
         self.assertIn('new CustomEvent("fpc:mode"', main)
+
+    def test_the_mode_s_build_put_back_is_mapped_once(self) -> None:
+        # UI review 2026-12-14, 3.4: entering Gen by Surface, app.js puts the mode's own build back and says "fpc:result"
+        # (onResult maps it); setMode, which maps a build generated in the other mode, leaves that one alone while its
+        # map is on its way (two requests had met the server's one at a time: a 503, a wait and a console error).
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        mode = _js_function(main, "setMode")[2]
+        self.assertIn('const mapping = cad.busy.has("map") && cad.mapAsked === cad.lastResult?.manifest?.build_id;', mode)
+        self.assertIn("if (!cad.newPart && chosenProposal() && cad.lastResult?.ok && !mapping && cad.lastResult.manifest.build_id !== cad.map?.build_id) mapBuild(cad.lastResult);", mode)
+        self.assertLess(mode.index('new CustomEvent("fpc:mode"'), mode.index("const mapping ="), "app.js's restore first")
+        build = _js_function(main, "mapBuild")[2]
+        self.assertLess(build.index("cad.mapAsked = result.manifest.build_id;"), build.index('await request("map", "map"'))
+        app = (WEB / "app.js").read_text(encoding="utf-8")
+        restore = re.search(r"function restoreDesign\(mode\) \{(.*?)\n  \}", app, re.S).group(1)
+        self.assertIn("showResult(kept.result);", restore)
+        self.assertIn("if (mode !== templateState.mode) { keepDesign(templateState.mode); templateState.mode = mode; restoreDesign(mode); }", app)
+
+    def test_the_design_is_kept_in_the_address(self) -> None:
+        # UI review 2026-12-14, 4.6 and D13: for a part the page can fetch again, the face, the base edge and the options
+        # that are not the address's own are written beside ?part / ?sample (replaceState), and an address that carries
+        # them puts them back and builds nothing; the user's own file keeps none.
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        self.assertIn('const SAVED_KEYS = ["face", "edge", "set"];', main)
+        face = _js_function(main, "faceText")[2]
+        self.assertIn('if (op.op !== "grow" || !Number.isInteger(op.seed_facet) || !SAVED_PRESETS.includes(op.preset) || !["add", "subtract"].includes(mode)) return null;', face)
+        self.assertIn("const match = /^(-?)(\\d+)(?:\\.(flat|surface|smooth|stretch))?$/.exec(part);", _js_function(main, "faceOps")[2])
+        options = _js_function(main, "setText")[2]
+        self.assertIn("const own = cad.entry?.options?.[control.id] ?? controlDefault(control);", options)  # a Library sensor's own are ?part's
+        sync = _js_function(main, "syncAddress")[2]
+        self.assertIn('if (!addressReady || cad.mode !== "cad" || cad.loading) return;', sync)
+        self.assertIn("const kept = Boolean(cad.defaultFile && cad.mesh);", sync)  # never the user's own file
+        self.assertIn("face: kept && cad.ops.length && canonical(cad.ops) !== cad.impliedOps ? faceText(cad.ops) || \"\" : \"\",", sync)
+        self.assertIn("history.replaceState(history.state, \"\", `${location.pathname}${search}${location.hash}`);", sync)
+        self.assertNotIn("pushState", main)
+        self.assertIn("  syncAddress();\n", _js_function(main, "renderState")[2])
+        # Put back, nothing built: restoreSaved in place of the default sensor's build, and only for the page's own part.
+        load = _js_function(main, "loadDefaultPart")[2]
+        self.assertIn("if (SAVED_KEYS.some(key => SAVED[key])) await restoreSaved(entry);\n      else if (!entry?.sample) await buildDefaultSensor();", load)
+        restore = _js_function(main, "restoreSaved")[2]
+        for word in ("runFit(", "generate(", "oneStep("):
+            self.assertNotIn(word, restore, word)
+        self.assertIn("const known = Boolean(asked) && asked.every(op => op.seed_facet < facets);", restore)
+        # The user's own file cannot be in an address: leaving with its sensor built and its Gerbers not both saved asks
+        # once for that build; a part the page can fetch again never asks.
+        unsaved = _js_function(main, "unsavedBuild")[2]
+        self.assertIn('if (!cad.mesh || cad.defaultFile || cad.mode !== "cad" || !(sensorCurrent() && cad.map?.ok)) return null;', unsaved)
+        self.assertIn('return saved?.has("top-gerber") && saved.has("bottom-gerber") ? null : cad.map.build_id;', unsaved)
+        leave = _js_function(main, "onBeforeUnload")[2]
+        self.assertIn("if (!build || leaveAsked === build) return;\n  leaveAsked = build;\n  event.preventDefault();", leave)
+        self.assertIn('window.addEventListener("beforeunload", onBeforeUnload);', main)
+        # Another part, the user's file or Remove model: what was saved for the part before leaves the address.
+        self.assertIn('!["part", "sample", ...SAVED_KEYS].includes(pair.split("=")[0])', _js_function(main, "dropPartParameter")[2])
+        self.assertIn('!["part", "sample", "face", "edge"].includes(pair.split("=")[0])', _js_function(main, "sampleAddress")[2])
+
+    def test_plain_error_messages(self) -> None:
+        # UI review 2026-12-14, section 10: an error on the page says what happened, what to do, the code last; the
+        # server's texts stay (api.js plainError translates them at display time, main.js fail shows it).
+        source = (CAD / "api.js").read_text(encoding="utf-8")
+        body = source[source.index("export function plainError"):]
+        body = body[:body.index("\n}\n")]
+        texts = dict(re.findall(r'code === "(E_[A-Z_]+)".*? \? [`"]([^`"]+)[`"]', body))
+        self.assertEqual(set(texts), {"E_SURFACE_NO_FIT", "E_SURFACE_NOT_DISK", "E_CLIENT_STL", "E_BROWSER_ENGINE"})
+        self.assertEqual(texts["E_SURFACE_NO_FIT"], "No sensor fits this face${at}. Click a larger face, or set a smaller pitch.")
+        self.assertEqual(texts["E_SURFACE_NOT_DISK"], "This selection has holes or several pieces. Undo, then click one smooth face.")
+        self.assertEqual(texts["E_CLIENT_STL"], "This is not an STL file. Export the part as STL.")
+        self.assertEqual(texts["E_BROWSER_ENGINE"], "The generator did not load. Reload the page.")
+        self.assertIn("return text && `${text} (${code})`;", body)  # the code last
+        self.assertIn("` at ${Math.round(pitch * 100) / 100} mm`", body)  # 2 mm, never 2.0 mm
+        # The codes are the ones the server and the page raise.
+        errors = (ROOT / "surface" / "errors.py").read_text(encoding="utf-8")
+        self.assertIn('"E_SURFACE_NO_FIT"', errors)
+        self.assertIn('"E_SURFACE_NOT_DISK"', errors)
+        self.assertIn('code: "E_BROWSER_ENGINE"', (WEB / "backend.js").read_text(encoding="utf-8"))
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        # Rectangular (web/app.js, a classic script) says the engine that did not load in the same words.
+        self.assertIn('const describe = error => (error?.code === "E_BROWSER_ENGINE" ? "The generator did not load. Reload the page. (E_BROWSER_ENGINE)"',
+                      (WEB / "app.js").read_text(encoding="utf-8"))
+        # The button's sentence in the pages' one notation: the taxels first, "2 mm" (trim), never "2.0 mm".
+        self.assertIn("const size = positions === m.taxels ? `${m.taxels} taxels · ${m.rows} × ${m.columns}` : `${m.taxels} taxels in a ${m.rows} × ${m.columns} field`;", main)
+        self.assertIn("return [\"ok\", `${size} · ${trim(proposal.design.matrix.pitch_x_mm)} mm pitch · all ${passed} checks pass on the part.`];", main)
+        self.assertIn('fail({code: "E_CLIENT_STL", message: error.message}', main)
+        self.assertIn('setStatus("error", said || `${prefix}: ${describe(error)}`);', main)
+        # Only a file that is no STL at all reads "not an STL file"; an empty or a too large one keeps its own words.
+        pattern = re.compile(re.search(r"const NOT_STL = /(.+)/;", source).group(1))
+        stl = (CAD / "stl.js").read_text(encoding="utf-8")
+        messages = [text[1:-1] for text in re.findall(r"throw new Error\((.+)\);", stl)]
+        self.assertTrue(messages)
+        refused = {message for message in messages if pattern.search(message.replace("${count.toLocaleString(\"en-US\")}", "1,263,159,624"))}
+        self.assertIn("Not an STL file (neither binary nor ASCII).", refused)
+        self.assertIn("The binary STL announces ${count.toLocaleString(\"en-US\")} facets but the file is too short for them (truncated).", refused)
+        self.assertNotIn("The STL holds no facet.", refused)
+        self.assertFalse(pattern.search("The STL has 1,000,001 facets; at most 1,000,000 are accepted."))
 
     def test_surface_requests_use_the_framed_content_type(self) -> None:
         source = (CAD / "api.js").read_text(encoding="utf-8")
@@ -1491,7 +1638,10 @@ class ToolMenuTests(unittest.TestCase):
                          face["text"].startswith(_elements(face)[0]["text"]), self.named(face)))
         # Each label's face: its number first, then its text, which names the radio as before.
         self.assertEqual(rows, [("grow", "span", [("span", ["cad-tool-no"], "true", "1")], True, "Select a surface"),
-                                ("edge", "span", [("span", ["cad-tool-no"], "true", "2")], True, "Base edge")])
+                                ("edge", "span", [("span", ["cad-tool-no"], "true", "2"), ("span", ["cad-tool-edge"], "true", "")], True, "Base edge")])
+        # Base edge's row names the edge in use at run time, "· Side 0" (main.js syncCustomizeHint; UI review 2026-12-14, 4.4).
+        edge = _one(self.menu, lambda node: node["attrs"].get("id") == "cadToolEdge")
+        self.assertEqual((edge["attrs"].get("aria-hidden"), "hidden" in edge["attrs"]), ("true", True))
 
     def test_edit_border_is_marked_optional_and_the_rest_unchanged(self) -> None:
         buttons = [node for node in _elements(self.menu) if node["tag"] == "button"]
@@ -1501,7 +1651,7 @@ class ToolMenuTests(unittest.TestCase):
                          [("span", ["cad-edit-border-name"], None, "Edit border"), ("span", ["cad-tool-optional"], "true", "Optional")])
         # Undo, Clear and Remove model their text alone; nothing else of the menu hidden from a screen reader.
         self.assertEqual([_elements(node) for node in buttons[1:]], [[], [], []])
-        self.assertEqual([node["text"] for node in _nodes(self.menu) if node["attrs"].get("aria-hidden") == "true"], ["1", "2", "Optional"])
+        self.assertEqual([node["text"] for node in _nodes(self.menu) if node["attrs"].get("aria-hidden") == "true"], ["1", "2", "", "Optional"])
 
     def test_main_js_renames_edit_border_in_its_first_span(self) -> None:
         main = (CAD / "main.js").read_text(encoding="utf-8")
@@ -1520,6 +1670,82 @@ class ToolMenuTests(unittest.TestCase):
         self.assertIn('.cad-view-tools:has(.cad-edit-border[aria-pressed="true"]) .cad-tools input:checked + span .cad-tool-no '
                       '{ border-color:var(--separator); background:var(--surface); color:var(--text-2); }', theme)
 
+
+    def test_a_narrow_screen_folds_the_tools_and_the_camera(self) -> None:
+        # The review of 2026-12-14 (D8): below 641 px each group folds into one button that opens it; wider the buttons
+        # are hidden and nothing changes.  tools/browser/cad_checks.py part_tool_menu opens them at 390 px.
+        tree = _Tree()
+        tree.feed((WEB / "gen.html").read_text(encoding="utf-8"))
+        folds = [node for node in _nodes(tree.root) if "cad-fold" in _classes(node)]
+        self.assertEqual([(node["tag"], node["attrs"].get("id"), node["attrs"].get("aria-expanded"), node["attrs"].get("aria-controls"), node["text"])
+                          for node in folds],
+                         [("button", "cadToolsFold", "false", "cadViewTools", "Tools"), ("button", "cadViewsFold", "false", "cadViews", "Camera")])
+        styles = _strip_css_comments((WEB / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn(".cad-fold { display:none; }", styles)
+        self.assertIn(".cad-view-wrap:not(.is-tools-open) > .cad-view-tools,.cad-view-wrap:not(.is-views-open) > .cad-views { display:none; }", styles)
+        query = styles[:styles.index(".cad-view-wrap:not(.is-tools-open)")]
+        self.assertTrue(query.rstrip().endswith("{ .cad-workspace .cad-fold { display:block; position:absolute; top:12px; z-index:4; min-height:32px; padding:0 14px; }\n  .cad-fold-tools { left:12px; } .cad-fold-views { right:12px; }")
+                        and "@media (max-width:640px) { .cad-workspace .cad-fold" in query)
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        self.assertIn('[["cadToolsFold", "cadViewTools", "is-tools-open"], ["cadViewsFold", "cadViews", "is-views-open"]]', main)
+        self.assertIn("wireFolds(wrap);", main)
+
+class ModeSwitchKeyTests(unittest.TestCase):
+    """The header's mode switch (the review of 2026-12-14): an arrow key moves the focus and leaves the mode; Enter or
+    Space chooses it.  The header's markup as before (a radio group); app.js's handler.  ui_checks.py part_mode_keys."""
+
+    def test_arrows_move_the_focus_and_enter_chooses(self) -> None:
+        app = (WEB / "app.js").read_text(encoding="utf-8")
+        block = app[app.index('$("modePicker")?.addEventListener("keydown"'):]
+        block = block[:block.index("\n  });\n")]
+        self.assertIn('["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)', block)
+        self.assertIn("event.preventDefault();", block)
+        self.assertIn(".focus();", block)
+        self.assertIn('event.key === "Enter" && !event.target.checked', block)
+        self.assertIn("event.target.click();", block)
+        gen = (WEB / "gen.html").read_text(encoding="utf-8")
+        self.assertIn('<input type="radio" name="appMode" id="modeRect" value="rect" />', gen)
+        self.assertIn('<input type="radio" name="appMode" id="modeCad" value="cad" checked />', gen)
+
+class FaceKeyTests(unittest.TestCase):
+    """Faces by the keyboard (the review of 2026-12-14, D12): with the 3D view focused, [ and ] step through the
+    server's ranked candidate faces and Enter selects the one stepped to, as a click; nothing is added to the page (no
+    list: the user's decision of 2026-10-30).  tools/browser/cad_checks.py part_face_keys."""
+
+    def test_the_view_s_keys_step_and_select(self) -> None:
+        main = (CAD / "main.js").read_text(encoding="utf-8")
+        keys = main[main.index("function onFaceKey(event) {"):]
+        keys = keys[:keys.index("\n}\n")]
+        self.assertIn('if (event.key === "[" || event.key === "]") { stepFace(event.key === "]" ? 1 : -1); return true; }', keys)
+        self.assertIn('if (event.key === "Enter" && faceKeys.shown) {', keys)
+        self.assertIn("if (quickMode()) autoSelect(seed, $(\"cadPreset\").value);", keys)
+        self.assertIn("if (onFaceKey(event)) { event.preventDefault(); return; }", main)
+        self.assertIn('view.addEventListener("blur", endFaceKeys);', main)
+        # The candidates are the inspect reply's; the selection drawn, never set, while stepping.
+        step = main[main.index("async function stepFace(step) {"):]
+        step = step[:step.index("\n}\n")]
+        self.assertIn("rankedFaces()", step)
+        self.assertNotIn("cad.selection =", step)
+        self.assertNotIn("cad.ops", step)
+
+class SkipLinkTests(unittest.TestCase):
+    """Skip to main content (the review of 2026-12-14): both pages' first focusable element, the same line right after
+    <body> and before the header (whose blocks the Library's test compares), to <main id="main">; out of sight until
+    focused; theme.js moves the focus without touching the address (a mode or a sensor's window on these pages)."""
+
+    def test_both_pages_start_with_the_link(self) -> None:
+        line = '    <a class="skip-link" href="#main">Skip to main content</a>'
+        for page in ("gen.html", "index.html"):
+            with self.subTest(page=page):
+                html = (WEB / page).read_text(encoding="utf-8")
+                body = html[html.index("<body"):]
+                self.assertEqual(body.split("\n")[1], line, "the line right after <body>")
+                self.assertLess(body.index(line), body.index('<header class="masthead">'))
+                self.assertEqual(len(re.findall(r'<main\b[^>]*\bid="main"', html)), 1)
+        styles = _strip_css_comments((WEB / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn(".skip-link:not(:focus) { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);", styles)
+        script = (WEB / "theme.js").read_text(encoding="utf-8")
+        self.assertIn('!event.target.closest(".skip-link") || !main) return;\n    event.preventDefault();\n    main.tabIndex = -1;\n    main.focus();', script)
 
 def _strip_css_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", "", text, flags=re.S)

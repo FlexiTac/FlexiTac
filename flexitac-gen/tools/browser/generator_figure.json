@@ -1,6 +1,6 @@
 {
  "about": "Gen by Surface's sensor on the part (./?part=<id>: web/cad/onpart.js with no stage, the part in the generator's grey) for each sensor of a Library part without a scene (the UMI finger and its tapered tips), as tools/browser/library_shots.py shoots and encodes it: the three pictures' bytes and SHA-256, the fit and the build they are of, and the hash of the figure's sources they were pinned from (figure_sha256: a record only; the pictures are what is held).  Until 2026-11-12 the Library's own pictures of these sensors were these files byte for byte; since then the Library draws the part in its look (scenes/scenes.json's rules) and library_shots.py --check-generator holds Gen by Surface's figure to this pin.  Written by --pin-generator, only for a deliberate change of the figure or a sensor's new build.",
- "figure_sha256": "e38217818ff99c16f8d898f74079f4297bb51b7613218839c04ae9f2a59ab1c1",
+ "figure_sha256": "314c18fb346172a7e456c0954e76f7851d12626c2cd02c04d637cfa0b3a6b303",
  "format": "flexitac-generator-figure/v1",
  "shots": {
   "umi-concave-tip13.8-2mm": {
@@ -19,7 +19,7 @@
      "sha256": "581166c9534213697695f5e2b6a50a591f9b93d02f1226b47e07dc866144fc76"
     }
    },
-   "fit_sha256": "697a7c706a305155f1475f5ca469a14d66cafcdb5f66b793c113a456c319c66d"
+   "fit_sha256": "cff8a9a55ab51b09150191a63eb149db3c4d4173498a73dca6fbbeec807d6735"
   },
   "umi-concave-tip17.8-2mm": {
    "build_id": "surface-32x11-f20b3f659cff",
@@ -37,7 +37,7 @@
      "sha256": "4a6f8e6ab6cfd5d73203af27da0b149dada611e8927a7378fe510595cf1151ff"
     }
    },
-   "fit_sha256": "00f62148f01854e44fb2ff13f558e588499fe8521bcd0f15a14b4571ff4801c4"
+   "fit_sha256": "0d68065a81f1e638b0c1d6325dd0f338afe594bfce4469201e48aec2c0cfd89e"
   },
   "umi-concave-tip21.8-2mm": {
    "build_id": "surface-32x11-62d7fb2ed676",
@@ -55,7 +55,7 @@
      "sha256": "85e0cba4a5f2b6b007ade5854e3f4c40b4125db86939f8596a22b45e66e1d31b"
     }
    },
-   "fit_sha256": "12309dd06465e9ec332349eac69b64c30c3151d6751d298751ef021f0f56549a"
+   "fit_sha256": "4268d38df2d4dd5b6799056384aaa57d10f1747ddf1b4fc24f9a900cc574b1bb"
   },
   "umi-concave-tip5.8-2mm": {
    "build_id": "surface-32x9-30f809793c76",
@@ -73,7 +73,7 @@
      "sha256": "842daab8325adc65c0e07ec22d5bb5896f30256cbee68399589cde9f0a48ba1b"
     }
    },
-   "fit_sha256": "b4c9ee4e2bbdda28b0164585a91f04c9b2c6fb561d31db391e64343bd54be288"
+   "fit_sha256": "06c17524058333ca7296b4f1dcc0758eec97da6861a038bd6376baa5caccae03"
   },
   "umi-concave-tip9.8-2mm": {
    "build_id": "surface-32x9-ea37529f0b44",
@@ -91,7 +91,7 @@
      "sha256": "2dc67c41ebbd1c06e7ffcbaa7f57a71f5cf9712ee853bd368e627980438e484a"
     }
    },
-   "fit_sha256": "fae25b3e421d1be86c149be8dd12c812ae93e6aaf7caef864daca673da7ceaf9"
+   "fit_sha256": "7b50a33354625b1121c93ff3b34e45e244cd696e7d6f4b05863bc659b7d54efb"
   },
   "umi-convex-tip13.8-2mm": {
    "build_id": "surface-32x12-568f1bcff1cc",
@@ -109,7 +109,7 @@
      "sha256": "4966ea72d37ac19d2e7c9556038f1ae6ce9ee853067b34a738b0ee8e78030474"
     }
    },
-   "fit_sha256": "501883c3b1c702250073113dd24b4101a6c199a2b390e9db10d6fe0459b73882"
+   "fit_sha256": "ddde98a44097df1bb5ad71cec660143899d3c40891f74a5f8561d71a9d4daf76"
   },
   "umi-convex-tip17.8-2mm": {
    "build_id": "surface-32x12-a4e852337e7a",
@@ -127,7 +127,7 @@
      "sha256": "9b279d91546e721baae854ba931e589cc65f87e60b202ce6887c01a4139500ba"
     }
    },
-   "fit_sha256": "84e1a9a55c8a2dcffc154f577aef9ebca8bd39aa1a702de1886f58c321aacdea"
+   "fit_sha256": "af80ff977e06c05ea52485b24287da45bb7098b910e492eee2d11bf62ef19acd"
   },
   "umi-convex-tip21.8-2mm": {
    "build_id": "surface-32x12-a2448259d9c3",
@@ -145,7 +145,7 @@
      "sha256": "bba8bb3afa2e56b7f43a9a39faa0c10a6d3935444393a8a6f870468c3e06536c"
     }
    },
-   "fit_sha256": "7ebb307c184e62a95bb03dafea75a098696eab7549dc189fc428882778de4990"
+   "fit_sha256": "672868be7ce7931c34ccb0ad10f5c7a09ce36ba776d6561021e84ba44051c75c"
   },
   "umi-convex-tip5.8-2mm": {
    "build_id": "surface-32x11-e1778282dbcd",
@@ -163,7 +163,7 @@
      "sha256": "1c5f70a76604d0857355db61354dbe96d06cff0e04db9b75c8fb1280713a743d"
     }
    },
-   "fit_sha256": "82f34d52e6478f96eba47b46c2f1a86c243b5431c5ac03ebbec8f4b3ea6397f0"
+   "fit_sha256": "4e172de4b8b77be777e93f28da15612fece6b87d17ce84d7d63efb43e92edcfd"
   },
   "umi-convex-tip9.8-2mm": {
    "build_id": "surface-32x12-7aea1fdee23c",
@@ -181,7 +181,7 @@
      "sha256": "b621dc69979baf4983f67f0d67a342db7ee66fd62cb99fa30450d5262c2f4d7f"
     }
    },
-   "fit_sha256": "05a2d954ff60a774483869f40d78433727586057bc276f074276d01e4409b58b"
+   "fit_sha256": "86356dc553a540c36458a6742e89147421def75d03c3eed9d3e5c281fd2e3b5d"
   },
   "umi-finray-1.5mm": {
    "build_id": "surface-32x17-23d2f6c5a920",
@@ -199,7 +199,7 @@
      "sha256": "864a2e63a5690c07ec13d1acb98f6920c0c9c80a5b227cae2b8c29675c1683e9"
     }
    },
-   "fit_sha256": "3aceb44f47f00bdc2ae3ebd0ee533e436c7e95141f647d4ea9d05daff4527023"
+   "fit_sha256": "0918751bac6e4e0c17a00a12ca0b6513147c91b3e791bd02eee00375fad8683d"
   },
   "umi-finray-1mm": {
    "build_id": "surface-32x25-3b48a66c2948",
@@ -217,7 +217,7 @@
      "sha256": "a51031b52f010d20543c2df41161cc20fe6ac2d4e814e58b55ee670727afbc64"
     }
    },
-   "fit_sha256": "2c722f206082dc81c1783214a59b6d4f12fb5ec3fbadccd7ebc33763909b7a08"
+   "fit_sha256": "16e305699fe90205f1046c4c26c2a8ece454fb19223e39ab775a54754bf742be"
   },
   "umi-finray-2mm": {
    "build_id": "surface-32x12-3713abf9ee10",
@@ -235,7 +235,7 @@
      "sha256": "c5525a0618a6e4a8ce8fbb31726f30c38d0d0841baf702fb7f42279cba164d5f"
     }
    },
-   "fit_sha256": "76cf220c09eece5330a7eac4b87a02065929711511791995ba00465b92b465e7"
+   "fit_sha256": "66551d77d6edfe7fa03690169abad96c66e640a7415e6ce723a2f149eeb89ba1"
   },
   "umi-finray-3mm": {
    "build_id": "surface-21x8-4548f2e02ef6",
@@ -253,7 +253,7 @@
      "sha256": "7a60329280a10f8c1e8059e5557658ff98006da449e591ef17204f6b6ff84f01"
     }
    },
-   "fit_sha256": "c113842b29b8294e552c776f95dc2d2e0aa6dada0224f3b0152d14000f2ce24c"
+   "fit_sha256": "5ed56512f2a336a24fb7c25fed632cd5ae817283358e0591456ec46d26124e89"
   },
   "umi-pointed-tip2-2mm": {
    "build_id": "surface-32x12-225658b2334b",
@@ -271,7 +271,7 @@
      "sha256": "6ef315aa19fefda3f8f4d015c90e979faff4fa9052af45db9ce1dc395f31d62e"
     }
    },
-   "fit_sha256": "1c829179e5c7a3c91459262d12da49433e75725674c1df60674239db1d4753f1"
+   "fit_sha256": "1e3eb1d090e0919bfc09177961930fc45f6fd7bac6d3b397e1085f3bf3145fa9"
   },
   "umi-short-convex-tip13.8-2mm": {
    "build_id": "surface-32x12-2d739fe25b69",
@@ -289,7 +289,7 @@
      "sha256": "c1b36db6728067fa5a98c19a1cbce9c8b4171237af15f1266878d8ab0bb8afb8"
     }
    },
-   "fit_sha256": "82c357a51edd2921872047af90572d22f5d5f64c493129f3e2ce95fb25d86528"
+   "fit_sha256": "29625eee24371380e8de98757e0811a098bf23bf9b2d9f09be865986c1f0c8ce"
   },
   "umi-short-convex-tip17.8-2mm": {
    "build_id": "surface-32x12-94ed1318b98d",
@@ -307,7 +307,7 @@
      "sha256": "81f53da12b02aed1452253d6bc81b45306c719f56db03a1fb9bce177f4ba6efe"
     }
    },
-   "fit_sha256": "bc099df7cdd514f18e0055505dbc663f5245b1ba9b95c077410689b8afd57799"
+   "fit_sha256": "6f0eda5a0f6676b1021bbc1beb15597ac080a7a3a154514a04971a0a5aaddca1"
   },
   "umi-short-convex-tip21.8-2mm": {
    "build_id": "surface-32x12-342fbab32928",
@@ -325,7 +325,7 @@
      "sha256": "14f52099ebe16fdd997767a8969fecaf1095589d635252c2ec23b79c1eb2c251"
     }
    },
-   "fit_sha256": "c1e40d88726722408c75d98de79c4259f6b70d325a5f00aba28fbb32f7feac08"
+   "fit_sha256": "f65e0089264200a8c2e615bbb2bc6693226a0b26863621919d0d5d21b1fd9d96"
   },
   "umi-short-convex-tip5.8-2mm": {
    "build_id": "surface-32x12-c9006c20cab8",
@@ -343,7 +343,7 @@
      "sha256": "b790af1e8f05409a58fd38d693d0289fc2dc6a3f8022437e2340d6d0f55a8147"
     }
    },
-   "fit_sha256": "4277429cf7900fd6cd7f24118ae79e8f648c79fa643893342e665a8cb5710a5c"
+   "fit_sha256": "36f3c4c6766f751d3f1d87ef9c6e2d0a0c2212a837e132125658b0d9be55fccc"
   },
   "umi-short-convex-tip9.8-2mm": {
    "build_id": "surface-32x12-104ecbf19cc9",
@@ -361,7 +361,7 @@
      "sha256": "a4a68a042a5901abe915e41bb01a59f01ed665e0880c52e8b7915a161851171f"
     }
    },
-   "fit_sha256": "60e25d8b36e4fe842bb254d7b566b9c22f1c2ec2be92191ecabd526bfd741a79"
+   "fit_sha256": "e96438216a271767910aa8a4ef7544c200e633c8e72bbf272679a71c688acc57"
   },
   "umi-short-trap-tip13.8-2mm": {
    "build_id": "surface-32x12-9293aa782072",
@@ -379,7 +379,7 @@
      "sha256": "8c9666a22725e758aa9607f4902980387a72a82ce645d73a1b8db3d18c54d7f7"
     }
    },
-   "fit_sha256": "04af8be0199ae869cfaac4b053aaa1d9775bacd2455e9717ee0e58ecb86ab59c"
+   "fit_sha256": "e09786265f469362aa1be6a5b2d350e103cfaed87982f0e6ea3c86ff391a916c"
   },
   "umi-short-trap-tip17.8-2mm": {
    "build_id": "surface-32x12-cdebb8ebe8e3",
@@ -397,7 +397,7 @@
      "sha256": "ee1a3ac52443a5a6ff12231df835b1344864402d6e20bbd6c06bfc72fb684bdf"
     }
    },
-   "fit_sha256": "a6bd8b57071aebfc9022c257fe918c809bc5ca52f6aeaeab09a6fd4dc7037d2f"
+   "fit_sha256": "4a192ad9486a7d57077a4753d22763a11021d26cfcb21ca692c6891f655c3c3e"
   },
   "umi-short-trap-tip21.8-2mm": {
    "build_id": "surface-32x12-a813c264bd0f",
@@ -415,7 +415,7 @@
      "sha256": "23acf43d69f64401fc590e710b915beeacb76bd1f1351e11dfabc63352768a81"
     }
    },
-   "fit_sha256": "c30ffff492797bde4c0e4c3e1f9f5a42b18fa96f6ebcbe4f316bc9745161860e"
+   "fit_sha256": "f5a701ba5cd9bdb4106ef16ab6ba5d647286594347eae53efa5d8a8a130c0677"
   },
   "umi-short-trap-tip5.8-2mm": {
    "build_id": "surface-32x12-b6c8e235bf0a",
@@ -433,7 +433,7 @@
      "sha256": "ae28bc9b0d6a48870901f160611a2ac8af003e34377ae55244453664597887b9"
     }
    },
-   "fit_sha256": "0f62f4f8ef9ae561aad243169ec43f34204c73d1cf3dd07e07d58c00f871879b"
+   "fit_sha256": "1d20390105b70437eddda21f5cc696ba46375a4abe183b234812e0f7fae16ee4"
   },
   "umi-short-trap-tip9.8-2mm": {
    "build_id": "surface-32x12-c31187be42da",
@@ -451,7 +451,7 @@
      "sha256": "e13a6b7cb051dfe9d46cbfd63073e3eb15e6db41b459a676fe734ec56850cada"
     }
    },
-   "fit_sha256": "b768ffe44d3403f70ab1ab45dbef1b314f5894f814737f87769806b6cf8fb302"
+   "fit_sha256": "27da440c589a4f0a29b0b0552ef8108f6efae8f9d02c45aa27b0ee5df1ca095c"
   },
   "umi-trap-tip13.8-2mm": {
    "build_id": "surface-32x11-3b33935dba27",
@@ -469,7 +469,7 @@
      "sha256": "79552bb2832184268f50a34534bd9894c2dbf550d62936d7cb017298d0baa8d6"
     }
    },
-   "fit_sha256": "dda165dfdbce91faab3aa22c59f29d722e328340fbe03bea4f426b34bb323f2e"
+   "fit_sha256": "67266d028141042c45a6987aa65bd7e8d33772372d9a26dd42f313c9465c4a2c"
   },
   "umi-trap-tip17.8-2mm": {
    "build_id": "surface-32x11-0081149cd3fc",
@@ -487,7 +487,7 @@
      "sha256": "396b56640aa455ac5f70bfc0b407d5f516dcfc57d719df5b836fc9747922e526"
     }
    },
-   "fit_sha256": "706984d207f8f57ba14286b115fac1b6e0fe2c4f1064c5b9674246e77d7bdb35"
+   "fit_sha256": "fea9cba68fc2f0e062cde92d6b04b546f2cee51f572590ea52b9e470968fd979"
   },
   "umi-trap-tip21.8-2mm": {
    "build_id": "surface-32x11-b71429b37fb2",
@@ -505,7 +505,7 @@
      "sha256": "4054da5810777b31d9599c3cca2cf387f28ea9c697d934ead569a2e2d14a6ba7"
     }
    },
-   "fit_sha256": "ac776223d3e2164d8edf66e5a67fa9bdf2fde54ea8e51a0f9afa24ac22721650"
+   "fit_sha256": "665a78c9f4fc7d4e30236cadf4f85ccea1799e5ce0cd82c2fb0ab6a4c0ce97c7"
   },
   "umi-trap-tip5.8-2mm": {
    "build_id": "surface-32x11-c3cf744e7a3c",
@@ -523,7 +523,7 @@
      "sha256": "77813872ef5e9d7df75a5896d7d3cfe12ee91c65a97a6d5eb9b2c59fb85873e7"
     }
    },
-   "fit_sha256": "1b243db005edbc15eca61778c24c6aa55664be067e8a526068f53b851d98b452"
+   "fit_sha256": "607231ce0f8504b85b33af923ffcc6cdf4bbbada941e1f6810f3166730f59bbd"
   },
   "umi-trap-tip9.8-2mm": {
    "build_id": "surface-32x11-11e36f96e75a",
@@ -541,7 +541,7 @@
      "sha256": "3b2c732de304a3154a037b7864c19df2bb303fd1e4e17737d612085ca320c68f"
     }
    },
-   "fit_sha256": "a75d96b4051ef391bda16fe926e34fd0075a4ca20622940e5d7f0f9bd54b7605"
+   "fit_sha256": "38e1368e3388878b31dca58650f61d4d42e385ef48f071a11219fa4db72b8de9"
   }
  }
 }

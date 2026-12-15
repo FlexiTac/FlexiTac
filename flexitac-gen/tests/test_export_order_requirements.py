@@ -467,6 +467,48 @@ class SurfacedEverywhereTests(unittest.TestCase):
                 self.assertEqual(manifest["order_notes"], NOTES)
                 self.assertIn(NOTES, manifest["files"])
 
+    def test_each_board_s_notes_name_the_socket_its_tail_goes_into(self) -> None:
+        # The UI review of 2026-12-14 (3.8): the sources cite the 16-pin connector under "rows" and the 32-pin one under
+        # "columns" whatever the design's lines, so each board's notes say the socket its own tail takes on the FlexiTac
+        # reading board (the page's rule, web/boards.js tailsBoard and web/app.js boardSockets: the tail with fewer
+        # contacts the smaller socket, the top board first on a tie) and what the firmware then reads.
+        def notes(design):
+            result = generate_design(design)
+            self.assertTrue(result["ok"], result.get("errors"))
+            exports = build_exports(result)
+            return {board["role"]: _flat(_members(exports[f"{board['physical_side']}_fpc_gerber_zip"])[NOTES].decode("utf-8"))
+                    for board in result["boards"].values()}, _flat(_members(exports["project_review_bundle_zip"])[NOTES].decode("utf-8"))
+        cases = (
+            # the default 12 x 32: the 12-contact Row tail the 16-pin socket, the 32-contact Column tail the 32-pin one
+            ({}, {"rows": "this tail (12 contacts) goes into the 16-pin socket of the FlexiTac reading board 32 x 16 (read as 12 x 32).",
+                  "columns": "this tail (32 contacts) goes into the 32-pin socket of the FlexiTac reading board 32 x 16 (read as 12 x 32)."}),
+            # 32 rows x 12 columns: the Row tail now the 32-pin socket (the sources' "rows" entry is the 16-pin part still)
+            ({"matrix": {"rows": 32, "columns": 12}},
+             {"rows": "this tail (32 contacts) goes into the 32-pin socket of the FlexiTac reading board 32 x 16 (read as 12 x 32).",
+              "columns": "this tail (12 contacts) goes into the 16-pin socket of the FlexiTac reading board 32 x 16 (read as 12 x 32)."}),
+            # more than 16 lines on both: the 32 x 32 board, in development
+            ({"matrix": {"rows": 20, "columns": 20}},
+             {"rows": "this tail (20 contacts) goes into the 32-pin socket of the FlexiTac reading board 32 x 32 (in development: design files only).",
+              "columns": "this tail (20 contacts) goes into the 32-pin socket of the FlexiTac reading board 32 x 32 (in development: design files only)."}),
+            # more than 32 lines on a tail: neither board
+            ({"matrix": {"rows": 12, "columns": 40}},
+             {"rows": "Reading board: neither FlexiTac reading board takes these tails (12 and 40 contacts; at most 32 on a tail).",
+              "columns": "Reading board: neither FlexiTac reading board takes these tails (12 and 40 contacts; at most 32 on a tail)."}),
+        )
+        for design, expected in cases:
+            with self.subTest(design=design):
+                boards, bundle = notes(design)
+                for role, sentence in expected.items():
+                    self.assertIn(sentence, boards[role])
+                    self.assertEqual(boards[role].count("Reading board:"), 1)
+                    self.assertIn(sentence, bundle)
+                self.assertEqual(bundle.count("Reading board:"), 2)
+        # The rule is the page's: the same two boards with the same sockets.
+        self.assertEqual(direct_gerber._READING_BOARDS, (("32 x 16", (16, 32)), ("32 x 32", (32, 32))))
+        boards_js = (ROOT / "web" / "boards.js").read_text(encoding="utf-8")
+        for pins in ("pins: Object.freeze([16, 32])", "pins: Object.freeze([32, 32])"):
+            self.assertIn(pins, boards_js)
+
     def test_the_review_bundle_carries_the_notes_of_both_boards(self) -> None:
         bundle = _members(self.exports["project_review_bundle_zip"])
         text = bundle[NOTES].decode("utf-8")
@@ -550,6 +592,32 @@ class SurfacedEverywhereTests(unittest.TestCase):
             for text in (record["requirement"], record["reason"]):
                 for figure in re.findall(r"\d+\.\d+", text) + ["ENIG", "THD0515", "FFC05001"]:
                     self.assertNotIn(figure, note + body, record["id"])
+
+    def test_the_order_settings_row_comes_from_the_profile(self) -> None:
+        # UI review 2026-12-14: the order options' values on one line out of the fold, computed from the records' values
+        # (the data ORDER_NOTES.txt is written from), never typed into the page.
+        script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        page = (ROOT / "web" / "gen.html").read_text(encoding="utf-8")
+        self.assertIn('<dt id="orderLabel">Order settings</dt><dd class="order-settings"><span id="orderSettings"></span>'
+                      '<button type="button" class="order-copy" id="orderCopy" disabled>Copy</button>'
+                      '<button type="button" class="order-lang" id="orderLang" lang="zh-Hans" hidden>中文</button>'
+                      '<small class="order-upload" id="orderUpload">Upload each ZIP as its own design, then compare JLCPCB\'s preview with the drawings above.</small></dd>', page)
+        # The UI review of 2026-12-14, D11: the row in Chinese by its button or ?lang=zh, the words only (no value typed
+        # there either: the check below reads the whole function), every other word of the page and the ZIPs English.
+        self.assertIn('let orderLang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";', script)
+        self.assertIn('zh: {label: "下单参数", copy: "复制", copied: "已复制", upload: "每个 ZIP 单独上传为一个设计，再把嘉立创的预览图和上面的图纸对一遍。"},', script)
+        self.assertIn("return [`FPC 软板`, `${layers} 层`, `板厚 ${mm(thickness)}`, `铜厚 ${Number(copper)} oz`, `表面处理 ${finish}`, `金手指厚度 ${mm(fingers)}`,", script)
+        shown = re.sub(r"<!--.*?-->", "", page, flags=re.S)  # the comments quote the user's requests in Chinese
+        self.assertEqual(re.findall(r"[\u4e00-\u9fff]+", shown), ["中文"], "the page's own words stay English but the button's")
+        # Recommendation 4: the page says what to do, not "not production approval" (ORDER_NOTES.txt keeps its own sentence).
+        self.assertNotIn("production approval", page)
+        body = script[script.index("  function orderSettings(items) {"):]
+        body = body[: body.index("\n  }\n")]
+        self.assertIn("const settings = orderSettings(items);", script)
+        self.assertEqual(re.findall(r"\d+\.\d+|ENIG", body), [])
+        for record in self.records:
+            if record["kind"] == "order_option":
+                self.assertTrue(record["values"], record["id"])
 
 
 def _window_sizes(board) -> list[tuple[str, float, float]]:

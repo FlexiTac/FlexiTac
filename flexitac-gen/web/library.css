@@ -21,16 +21,16 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .mode-links a:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 
 /* The title and its line: "Library" large on the left, the line on the right (stacked below 735 px).  The title the
-   Store's 80 px from 1100 px (64 px, then 40 px below 735 px).  The line, since the user's request of 2026-11-15
+   Store's 80 px until the UI review of 2026-12-14 (7.1: the first screen compressed, its content and order kept, so
+   the grippers' first row is in it): 48 px, 32 px below 735 px.  The line, since the user's request of 2026-11-15
    ("Pre-generated examples · Download Gerbers · Send to fab", as a small heading with arrows; the two sentences before it
-   were long for what they said): the three steps as a list, 21 px (19 px below 1100 px, so two lines beside the 64 px
-   title at 735 px; 17 px below 735 px), a grey arrow after each but the
+   were long for what they said): the three steps as a list, 19 px (15 px below 735 px), a grey arrow after each but the
    last (hidden from screen readers: the list says the steps), a step never broken inside (index.html writes
    "Pre-generated" with a no-break hyphen), so a narrower line wraps after an arrow.  Its lines end on the gutter
    (right-aligned beside the title; the review of 2026-11-05), left-aligned when stacked below 735 px. */
-.lib-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px 48px; padding:44px 0 28px; }
-.lib-title { font-size:80px; line-height:1.05; font-weight:600; letter-spacing:-.015em; color:var(--text); }
-.lib-tagline { max-width:860px; font-size:21px; line-height:1.24; font-weight:600; letter-spacing:.011em; color:var(--text); }
+.lib-hero { display:flex; align-items:center; justify-content:space-between; gap:24px 48px; padding:24px 0 14px; }
+.lib-title { font-size:48px; line-height:1.08; font-weight:600; letter-spacing:-.012em; color:var(--text); }
+.lib-tagline { max-width:860px; font-size:19px; line-height:1.24; font-weight:600; letter-spacing:.011em; color:var(--text); }
 .lib-steps { display:flex; flex-wrap:wrap; justify-content:flex-end; margin:0; padding:0; list-style:none; }
 .lib-steps li { white-space:nowrap; }
 .lib-steps li:not(:last-child)::after { content:"\2192"; content:"\2192" / ""; margin:0 .5em; color:var(--text-3); font-weight:400; }
@@ -69,6 +69,12 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-badge { min-height:16px; font-size:12px; line-height:16px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2); }
 .lib-card-name { margin:2px 0 4px; font-size:17px; line-height:1.24; font-weight:600; letter-spacing:-.022em; }
 .lib-card-line { font-size:14px; line-height:1.43; color:var(--text-2); font-variant-numeric:tabular-nums; }
+/* A card's range ('1–3 mm') never broken; its line may wrap before it on a phone's card (the UI review of 2026-12-14, 7.2). */
+.lib-card-range { white-space:nowrap; }
+/* Below 1280 px (cards under 275 px wide) the lines 12 px; on a phone (cards 132 to 167 px wide) the third may wrap,
+   greedily ('Pick your pitch ·' over '1–3 mm'). */
+.lib-cards .lib-card-line:has(.lib-card-range) { text-wrap:wrap; }
+@media (max-width:1279px) { .lib-cards .lib-card-line { font-size:12px; line-height:1.5; } }
 
 /* The grippers' section (the user's request of 2026-11-06): one card per gripper, four to a row (4 + 3, from the left);
    two to a row below 735 px, never three (it would leave 3 + 3 + 1; the review of 2026-11-06: turning at 768 px, the
@@ -114,8 +120,10 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib .lib-close:active { background:linear-gradient(var(--fill-press),var(--fill-press)) var(--surface); }
 .lib-close:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .lib-close svg { width:16px; height:16px; }
-@media (max-width:734px), (max-height:500px) { .lib-window { width:100vw; height:100%; max-height:none; margin:0; border-radius:0; box-shadow:none; }
-  .lib-window-body { padding:56px var(--lib-gutter) 32px; } .lib .lib-close { top:12px; right:12px; } }
+/* There the X has a bar of its own above the page, which scrolls under the bar's hairline, never under the X (the review
+   of 2026-12-14, section 9: scrolled, the X lay over "Top FPC Gerber ZIP"). */
+@media (max-width:734px), (max-height:500px) { .lib-window { width:100vw; height:100%; max-height:none; margin:0; padding-top:60px; border-radius:0; box-shadow:none; }
+  .lib-window-body { padding:16px var(--lib-gutter) 32px; border-top:1px solid var(--separator); } .lib .lib-close { top:12px; right:12px; } }
 
 /* A sensor's page: the picture and the facts side by side from 900 px, evenly (7 to 5 as a page of its own from 1280 px
    until the window of 2026-11-15: in a window of at most 1200 px its facts' column was 440 px at 1440 px, its pills
@@ -134,9 +142,15 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-seg-track { display:flex; padding:2px; border-radius:var(--r-pill); background:var(--fill); }
 .lib-seg label { position:relative; flex:1 1 auto; cursor:pointer; }
 .lib-seg input { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer; }
-.lib-seg span { display:block; padding:7px 8px; border-radius:var(--r-pill); color:var(--text); font-size:15px; line-height:1.33; font-weight:600; text-align:center; white-space:nowrap; }
+.lib-seg span { display:block; padding:6px 8px; border-radius:var(--r-pill); color:var(--text); font-size:15px; line-height:1.33; font-weight:600; text-align:center; white-space:nowrap; }
 .lib-seg input:not(:checked):hover + span { background:var(--fill); }
-.lib-seg input:checked + span { background:var(--thumb); box-shadow:var(--shadow-thumb); }
+.lib-seg input:checked + span { background:var(--thumb); box-shadow:var(--shadow-float); font-weight:700; }
+/* Under each pitch the taxels it gives (the review of 2026-12-14, 7.4). */
+.lib-seg span small { display:block; color:var(--text-2); font-size:12px; line-height:16px; font-weight:400; }
+.lib-seg input:checked + span small { color:var(--text); }
+/* Under the Gerber pair the files' common start (the review of 2026-12-14, 7.4). */
+.lib-files { margin:-8px 0 0; color:var(--text-2); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+.lib-files code { font-family:var(--font-mono); font-size:12px; }
 .lib-seg input:focus-visible + span { outline:2px solid var(--focus); outline-offset:-2px; }
 /* A sensor's picture's view (2026-11-05: the on-part figure at its Exploded or its Assembled home): the pitch's control
    made small (13 px, 30 px tall), centred under the picture in its frame, as far from it as from the frame's edge
@@ -147,9 +161,9 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-view .lib-seg-track { display:inline-grid; grid-template-columns:1fr 1fr; padding:2px; border-radius:var(--r-pill); background:var(--fill); }
 .lib-view label { position:relative; cursor:pointer; }
 .lib-view input { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer; }
-.lib-view span { display:block; padding:4px 14px; border-radius:var(--r-pill); color:var(--text); font-size:13px; line-height:1.38; font-weight:600; white-space:nowrap; }
+.lib-view span { display:block; padding:3px 14px; border-radius:var(--r-pill); color:var(--text); font-size:13px; line-height:1.38; font-weight:600; white-space:nowrap; }
 .lib-view input:not(:checked):hover + span { background:var(--fill); }
-.lib-view input:checked + span { background:var(--thumb); box-shadow:var(--shadow-thumb); }
+.lib-view input:checked + span { background:var(--thumb); box-shadow:var(--shadow-float); font-weight:700; }
 .lib-view input:focus-visible + span { outline:2px solid var(--focus); outline-offset:-2px; }
 /* A sensor's page in 3D (the user's request of 2026-11-05, "lib 点进去具体的每个夹爪的时候, 那个图也做成可以三维旋转的";
    library.js, cad/library_view.js): the picture's slot in .lib-stage beside the view's host, .lib-live, laid over the
@@ -197,11 +211,13 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-stage.is-live .lib-drag svg { visibility:inherit; }
 .lib-live.is-used .lib-drag { opacity:0; transition:opacity .5s ease .5s; }
 .lib-stage.is-live .lib-drag.is-gone { animation:none; }
+/* While the view loads the hint stands still and grey over the picture (the review of 2026-12-14, 7.4). */
+.lib-stage.is-loading .lib-live:not(.is-used) .lib-drag { visibility:visible; opacity:.45; }
 @keyframes lib-drag-sway { 0%, 100% { transform:translateX(calc(-1 * var(--lib-sway))); } 50% { transform:translateX(var(--lib-sway)); } }
 @container lib-live (max-height:269px) { .lib-drag-label { display:none; } }
 @media (prefers-reduced-motion: reduce) { .lib-drag,.lib-live.is-used .lib-drag { transition:none; } .lib-stage.is-live .lib-drag { animation:none; } }
 .lib-facts { display:grid; gap:8px; padding:14px 0; border-top:1px solid var(--separator); border-bottom:1px solid var(--separator); }
-.lib-facts div { display:grid; grid-template-columns:72px minmax(0,1fr); gap:12px; font-size:15px; line-height:1.4; }
+.lib-facts div { display:grid; grid-template-columns:96px minmax(0,1fr); gap:12px; font-size:15px; line-height:1.4; }
 .lib-facts dt { color:var(--text-2); }
 .lib-facts dd { color:var(--text); font-variant-numeric:tabular-nums; }
 .lib-facts code { font-family:var(--font-mono); font-size:13px; overflow-wrap:anywhere; }
@@ -217,34 +233,48 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-order div { display:contents; }
 .lib-order dt { color:var(--text-2); }
 .lib-order dd { color:var(--text); font-variant-numeric:tabular-nums; }
+.lib-order dd > a { white-space:nowrap; }
 .lib-board > * { white-space:nowrap; }
+.lib-order .lib-board-note { grid-column:2; margin-top:-6px; font-size:13px; line-height:1.35; color:var(--text-2); }
 .lib-detail-showcase .lib-order { border-top:1px solid var(--separator); }
+/* A phone: each label over its value, so "How to order, build and read it" stays whole without a sideways scroll. */
+@media (max-width:480px) { .lib-order { grid-template-columns:minmax(0,1fr); row-gap:2px; } .lib-order div + div dt { margin-top:8px; }
+  .lib-order .lib-board-note { grid-column:1; margin-top:0; } }
 @media (min-width:1200px) {
   .lib-specs { display:grid; grid-template-columns:fit-content(40%) minmax(0,1fr); column-gap:12px; }
   .lib-specs > dl { grid-column:1 / -1; grid-template-columns:subgrid; column-gap:12px; }
   .lib-specs .lib-facts div { grid-column:1 / -1; grid-template-columns:subgrid; }
   .lib-specs .lib-facts { padding-bottom:0; border-bottom:0; }
   .lib-specs .lib-order { padding-top:8px; } }
-/* Open in Gen by Surface: the page's blue fill (and the showcase's Design your own since 2026-11-16, below). */
-.lib .lib-open { display:inline-flex; align-items:center; justify-content:center; align-self:flex-start; min-height:44px; padding:0 22px; border-radius:var(--r-pill);
-  background:var(--accent); color:#fff; font-size:17px; font-weight:600; letter-spacing:-.01em; text-decoration:none; }
-.lib .lib-open:hover { background:var(--accent-hover); }
-.lib .lib-open:active { background:var(--accent-press); }
+/* Open in Gen by Surface: a grey pill after the Gerbers, the window's primary pair (the review of 2026-12-14, 7.4; the
+   blue the Gerbers' and the showcase's Design your own's, below). */
+.lib .lib-open { display:inline-flex; align-items:center; justify-content:center; align-self:flex-start; min-height:36px; padding:0 18px; border-radius:var(--r-pill);
+  background:var(--fill); color:var(--text); font-size:15px; font-weight:600; text-decoration:none; }
+.lib .lib-open:hover { background:var(--fill-hover); }
+.lib .lib-open:active { background:var(--fill-press); }
 .lib-open:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-/* The Gerber ZIPs: grey pills, as wide as their text beside each other (never wider than Open, the primary action;
-   the review of 2026-11-05), the column's width under 900 px, as Open is. */
+/* The pills (the showcase's Gerber ZIPs grey): as wide as their text beside each other, the column's width under
+   900 px, as Open is. */
 .lib-pills { display:flex; flex-wrap:wrap; gap:10px; }
 .lib-pills > * { flex:0 0 auto; }
 .lib .lib-pill { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 18px; border:0; border-radius:var(--r-pill);
   background:var(--fill); color:var(--text); font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; }
 .lib .lib-pill:hover:not(:disabled) { background:var(--fill-hover); }
 .lib .lib-pill:active:not(:disabled) { background:var(--fill-press); }
-.lib .lib-pill:disabled { color:var(--text-3); cursor:default; }
+.lib .lib-pill:disabled { background:var(--disabled-bg); color:var(--disabled-text); cursor:default; }
 .lib-pill:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+/* A sensor's two Gerber ZIPs: the window's primary pair, the action blue (the review of 2026-12-14, 7.4). */
+.lib .lib-primary .lib-pill { min-height:44px; padding:0 22px; background:var(--accent); color:#fff; font-size:17px; letter-spacing:-.01em; }
+.lib .lib-primary .lib-pill:hover:not(:disabled) { background:var(--accent-hover); }
+.lib .lib-primary .lib-pill:active:not(:disabled) { background:var(--accent-press); }
+.lib .lib-primary .lib-pill:disabled { background:var(--disabled-bg); }
+/* A Gerber ZIP downloaded: a tick before its label (the review of 2026-12-14, 7.4). */
+.lib .lib-pill.is-done::before { content:"\2713"; margin-right:6px; }
 .lib-download-note { color:var(--text-2); font-size:14px; }
 .lib-download-note:empty { display:none; }
 .lib-download-note:not(:empty) { margin-top:8px; }
 .lib-links { font-size:15px; color:var(--text-2); }
+.lib-more { font-size:14px; line-height:1.45; }
 .lib-provenance,.lib-detail-note { color:var(--text-2); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
 /* The source ("mujoco_menagerie at f3b6013") on one line. */
 .lib-provenance a { white-space:nowrap; }
@@ -274,12 +304,12 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
    to 32 px more each there).  Below 735 px the line is 17 px under a tighter title, so a phone's first screen reaches
    the grippers' first row (it took five lines of 21 px there). */
 @media (max-width:1279px) { .lib-detail-body { gap:32px; } }
-@media (max-width:1099px) { .lib-shelf-title { font-size:24px; } .lib-title { font-size:64px; } .lib-tagline { font-size:19px; } }
+@media (max-width:1099px) { .lib-shelf-title { font-size:24px; } }
 /* Below 900 px (one column) Open in Gen by Surface and the downloads come right after the pitch, before the facts, so
    a phone's first screen holds the page's action (the review of 2026-11-05: Open was at 934 px on a 390 x 844 phone). */
 @media (max-width:899px) { .lib-detail-body { grid-template-columns:minmax(0,1fr); gap:24px; } .lib .lib-open,.lib .lib-pill { align-self:stretch; width:100%; }
   .lib-pills { flex-direction:column; } .lib-info > * { order:2; } .lib-info > .lib-detail-title,.lib-info > .lib-detail-line,.lib-info > .lib-seg { order:0; }
-  .lib-info > .lib-open,.lib-info > .lib-downloads { order:1; } }
+  .lib-info > .lib-open,.lib-info > .lib-downloads,.lib-info > .lib-files { order:1; } }
 /* There a sensor's picture is 3:1, not 16:10 (the user's decision of 2026-11-05, "可压扁": it may be squashed), still
    above Open with its drawing or image contained and centred, so Open is in a 390 x 844 phone's first screen on every
    sensor's page and on the Tapered tips' (a three-line title and two controls: 88 px below it at 16:10, 11 px inside
@@ -296,8 +326,10 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
    is as before.  In the window (2026-11-15) the header is not above the page, so Open is far inside the sheet's first
    screen. */
 @media (max-width:899px) { .lib-detail:has(.lib-view) .lib-detail-body { gap:16px; } .lib-detail:has(.lib-view) .lib-info { gap:12px; } }
-@media (max-width:734px) { main.lib { --lib-gap:16px; } .lib-hero { flex-direction:column; align-items:flex-start; gap:12px; padding:24px 0 12px; } .lib-title { font-size:40px; }
-  .lib-tagline { font-size:17px; line-height:1.29; justify-content:flex-start; } .lib-shelf-title { font-size:21px; } .lib-detail-title { font-size:32px; } }
+@media (max-width:734px) { main.lib { --lib-gap:16px; } .lib-hero { flex-direction:column; align-items:flex-start; gap:6px; padding:14px 0 10px; } .lib-title { font-size:32px; }
+  .lib-tagline { font-size:15px; line-height:1.29; justify-content:flex-start; } .lib-shelf-title { font-size:21px; } .lib-detail-title { font-size:32px; } }
+/* A small phone: the window's title (it names the variant) smaller, so the Gerber pair stays in the first screen. */
+@media (max-width:400px) { .lib-detail-title { font-size:24px; } .lib-info,.lib-detail:has(.lib-view) .lib-info { gap:8px; } }
 @media (max-width:520px) { main.lib { --lib-gutter:20px; } }
 
 /* The showcase (the user's request of 2026-11-12: the original, hand-designed FlexiTac sensor on the xArm gripper at
@@ -311,15 +343,20 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
    the card is no link, so it does not lift when hovered (the lift is a linked card's, a.lib-card): its picture and its Details pill (a grey pill, as the page's
    tutorial) open the page, and Details stays its own size in every width.  Its room above and below is the grippers'
    cards' (8 px, 28 px), and Tabbed to, Details comes into the window with its ring; its section is spaced as a shelf
-   (28 px above: the grippers' heading 56 px below the card, as the UMI shelf's is below the grippers' last row). */
+   (28 px above: the grippers' heading 56 px below the card, as the UMI shelf's is below the grippers' last row).
+   Since the UI review of 2026-12-14 (7.1) a banner about 200 px tall: its picture 150 px wide, its title 32 px, its
+   two pills at the card's right end from 1100 px (under its line below); on a phone the picture 104 px beside the
+   words, not above them, the pills on one line; the first row of cards in a 1440 x 900 and a 390 x 844 first screen. */
 .lib-showcased { padding-top:28px; }
-.lib .lib-showcase { flex-direction:row; align-items:center; width:auto; margin:8px 0 28px; scroll-margin:16px 0; }
-.lib-showcase-pic { flex:none; display:block; width:clamp(220px, 20%, 300px); border-radius:var(--r-md); }
+.lib .lib-showcase { flex-direction:row; align-items:center; width:auto; margin:4px 0 20px; scroll-margin:16px 0; }
+.lib-showcase-pic { flex:none; display:block; width:150px; border-radius:var(--r-md); }
 .lib-shot-showcase { aspect-ratio:4 / 5; }
-.lib-showcase .lib-card-text { flex:1 1 0; min-width:0; gap:10px; padding:24px clamp(24px,3vw,40px); }
-.lib-showcase-title { font-size:48px; line-height:1.08; font-weight:600; letter-spacing:-.012em; color:var(--text); text-wrap:balance; }
-.lib-showcase-line { max-width:30em; font-size:21px; line-height:1.3; color:var(--text-2); text-wrap:pretty; }
-.lib-showcase .lib-pills { flex-direction:row; margin-top:8px; }
+.lib-showcase .lib-card-text { flex:1 1 0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"badge pills" "title pills" "line pills";
+  align-items:center; gap:6px 32px; padding:14px 34px 14px 28px; }
+.lib-showcase .lib-badge { grid-area:badge; align-self:end; }
+.lib-showcase-title { grid-area:title; font-size:32px; line-height:1.08; font-weight:600; letter-spacing:-.012em; color:var(--text); text-wrap:balance; }
+.lib-showcase-line { grid-area:line; align-self:start; font-size:17px; line-height:1.3; color:var(--text-2); text-wrap:pretty; }
+.lib-showcase .lib-pills { grid-area:pills; flex-direction:row; margin-top:0; }
 .lib .lib-showcase .lib-pill { align-self:flex-start; width:auto; }
 .lib-showcase-details { scroll-margin:16px 0; }
 /* Design your own (the user's decisions of 2026-11-15 and 2026-11-16: "在flexitac on xarm的details 后面，多一个按钮，generate
@@ -330,10 +367,11 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib .lib-showcase .lib-design { background:var(--accent); color:#fff; }
 .lib .lib-showcase .lib-design:hover { background:var(--accent-hover); }
 .lib .lib-showcase .lib-design:active { background:var(--accent-press); }
-@media (max-width:1099px) { .lib-showcase-title { font-size:40px; } .lib-showcase-line { font-size:19px; } }
-@media (max-width:734px) { .lib .lib-showcase { flex-direction:column; align-items:stretch; } .lib-showcase-pic { width:60%; align-self:center; }
-  .lib-showcase .lib-card-text { gap:4px; padding:14px 12px 16px; } .lib-showcase-title { font-size:28px; } .lib-showcase-line { font-size:17px; }
-  .lib-showcase .lib-pills { margin-top:10px; } }
+@media (max-width:1099px) { .lib-showcase .lib-card-text { grid-template-columns:minmax(0,1fr); grid-template-areas:"badge" "title" "line" "pills"; align-items:start; }
+  .lib-showcase .lib-pills { margin-top:4px; } }
+@media (max-width:734px) { .lib-showcased { padding-top:12px; } .lib .lib-showcase { margin:4px 0 6px; } .lib-showcase-pic { width:104px; }
+  .lib-showcase .lib-card-text { gap:3px; padding:8px 10px 8px 12px; } .lib-showcase-title { font-size:20px; line-height:1.15; } .lib-showcase-line { font-size:14px; line-height:1.35; }
+  .lib-showcase .lib-pills { margin-top:6px; } .lib .lib-showcase .lib-pill { padding:0 10px; font-size:13px; white-space:nowrap; } }
 /* Its own page: the 3D view's box 4:5 too (a sensor's is 16:10, and 3:1 in one column so that Open in Gen by Surface
    stays in a phone's first screen: this page has no such action), beside its words from 900 px (5 to 7: the box no
    taller than a 900 px window), in one column below, never wider than 440 px there (at 899 px a box as wide as the
@@ -344,6 +382,32 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 @media (max-width:899px) { .lib-detail-showcase .lib-frame { width:100%; max-width:440px; justify-self:center; } .lib-detail-showcase .lib-info > * { order:0; } }
 .lib-detail-showcase .lib-badge { margin-bottom:-8px; }
 .lib-showcase-detail { margin-top:-8px; font-size:15px; line-height:1.4; color:var(--text-2); text-wrap:pretty; }
+
+/* The last shelf (the UI review of 2026-12-14, 7.3: a visitor with a gripper of their own, or wanting a flat pad, found
+   no way from here; library.js ownShelf()): its heading in the shelves' two-part wording, then two wide links in the
+   cards' look (white, the soft shadow, no blue fill), side by side from 735 px, stacked below (where it goes under the
+   words there): a small drawing (CSS, a
+   data: SVG; a sketch of a tapered finger with its taxels, and of a flat pad with its tail), the way's name and one grey
+   line, and where it goes in the link colour at its right end, its arrow hidden from screen readers.  Spaced as a shelf
+   (its heading 56 px below the UMI shelf's last row). */
+.lib-own-shelf { padding-top:28px; }
+.lib-own-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--lib-gap); padding:8px 0 28px; }
+.lib .lib-own { display:flex; align-items:center; gap:18px; padding:18px 22px; border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow-card);
+  color:var(--text); text-decoration:none; }
+.lib a.lib-own:hover { box-shadow:var(--shadow-float); }
+.lib-own:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.lib-own-pic { flex:none; width:72px; height:56px; background:center / contain no-repeat; }
+.lib-own-gripper .lib-own-pic { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 56'%3E%3Cpath d='M10 46 22 10h14l14 36z' fill='%23d2d2d7'/%3E%3Cpath d='M24 14h10l10 28H16z' fill='%23e0902f'/%3E%3Cg fill='%238a4b0f'%3E%3Ccircle cx='23' cy='19' r='1.2'/%3E%3Ccircle cx='29' cy='19' r='1.2'/%3E%3Ccircle cx='35' cy='19' r='1.2'/%3E%3Ccircle cx='23.6' cy='25' r='1.2'/%3E%3Ccircle cx='29.6' cy='25' r='1.2'/%3E%3Ccircle cx='35.6' cy='25' r='1.2'/%3E%3Ccircle cx='24.2' cy='31' r='1.2'/%3E%3Ccircle cx='30.2' cy='31' r='1.2'/%3E%3Ccircle cx='36.2' cy='31' r='1.2'/%3E%3Ccircle cx='24.8' cy='37' r='1.2'/%3E%3Ccircle cx='30.8' cy='37' r='1.2'/%3E%3Ccircle cx='36.8' cy='37' r='1.2'/%3E%3C/g%3E%3C/svg%3E"); }
+.lib-own-pad .lib-own-pic { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 56'%3E%3Crect x='6' y='6' width='44' height='44' rx='4' fill='%23e0902f'/%3E%3Crect x='50' y='22' width='18' height='12' rx='2' fill='%23c97a1f'/%3E%3Cg stroke='%23f3d9a9' stroke-width='2'%3E%3Cpath d='M12 14h32'/%3E%3Cpath d='M12 21h32'/%3E%3Cpath d='M12 28h32'/%3E%3Cpath d='M12 35h32'/%3E%3Cpath d='M12 42h32'/%3E%3C/g%3E%3C/svg%3E"); }
+.lib-own-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.lib-own-name { font-size:17px; line-height:1.3; font-weight:600; letter-spacing:-.022em; }
+.lib-own-line { font-size:14px; line-height:1.43; color:var(--text-2); }
+.lib-own-go { flex:none; margin-left:auto; color:var(--link); font-size:15px; white-space:nowrap; }
+.lib-own-go::after { content:"\00a0\203A"; content:"\00a0\203A" / ""; }
+:where(:root[data-theme="dark"]) .lib .lib-own { box-shadow:inset 0 0 0 1px var(--hairline); } :where(:root[data-theme="dark"]) .lib a.lib-own:hover { box-shadow:inset 0 0 0 1px var(--separator); }
+@media (max-width:734px) { .lib-own-row { grid-template-columns:minmax(0,1fr); }
+  .lib .lib-own { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"pic text" "pic go"; align-items:center; gap:4px 14px; padding:14px 16px; }
+  .lib-own-pic { grid-area:pic; width:56px; height:44px; } .lib-own-text { grid-area:text; } .lib-own-go { grid-area:go; margin-left:0; } }
 
 /* The touch panel (the user's request of 2026-11-26: "在robo三维旋转图下方有一片区域是空白的 ... 做一个robot finger的正视图，
    然后显示你可以用鼠标来touch,同时并排放置heatmap图 ... 注意对称，左侧都是visualization,右侧是各种参数"; library.js touchPanel,
@@ -371,13 +435,25 @@ main.lib { --lib-gutter:clamp(24px,5vw,76px); --lib-gap:20px; display:block; max
 .lib-touch.is-drawn .lib-tap { opacity:1; }
 .lib-touch.is-drawn .lib-tap .lib-drag-hand,.lib-touch.is-drawn .lib-tap .lib-drag-crease { animation:lib-tap-press 2.4s ease-in-out infinite; }
 .lib-touch.is-drawn .lib-tap-ring { animation:lib-tap-ring 2.4s ease-out infinite; }
-.lib-tap.is-used { opacity:0; transition:opacity .4s ease .3s; }
-.lib-tap.is-used .lib-drag-hand,.lib-tap.is-used .lib-drag-crease,.lib-tap.is-used .lib-tap-ring { animation:none; }
+.lib-touch.is-drawn .lib-tap.is-used { opacity:0; transition:opacity .4s ease .3s; }
+.lib-touch.is-drawn .lib-tap.is-used .lib-drag-hand,.lib-touch.is-drawn .lib-tap.is-used .lib-drag-crease,.lib-touch.is-drawn .lib-tap.is-used .lib-tap-ring { animation:none; }
 @keyframes lib-tap-press { 0%, 30%, 70%, 100% { transform:translateY(0) scale(1); } 45%, 55% { transform:translateY(2px) scale(.94); } }
 @keyframes lib-tap-ring { 0%, 44% { opacity:0; transform:scale(.4); } 50% { opacity:.8; transform:scale(.6); } 90%, 100% { opacity:0; transform:scale(2.2); } }
 @container lib-touch (max-width:199px) { .lib-tap .lib-drag-label { display:none; } }
-@media (prefers-reduced-motion: reduce) { .lib-tap,.lib-tap.is-used { transition:none; }
+@media (prefers-reduced-motion: reduce) { .lib-tap,.lib-touch.is-drawn .lib-tap.is-used { transition:none; }
   .lib-touch.is-drawn .lib-tap .lib-drag-hand,.lib-touch.is-drawn .lib-tap .lib-drag-crease,.lib-touch.is-drawn .lib-tap-ring { animation:none; } }
 @media (max-width:899px) { .lib-detail-body.has-touch { grid-template-rows:none; }
   .lib-detail-body.has-touch > .lib-frame:first-child,.lib-detail-body.has-touch > .lib-touch,.lib-detail-body.has-touch > .lib-info { grid-column:auto; grid-row:auto; }
   .lib-detail-body.has-touch > .lib-touch { order:1; } }
+/* Dark, the first step (the UI review of 2026-12-14, 8.1): the Library's ground #121214 for pure black, and its pictures on
+   a dark studio stage, a soft light spot behind the product, in place of the near-white boxes (the pictures are
+   transparent: the white was the boxes'), so dark is no brighter than light.  Each card is its own stage (its picture's
+   box clear), the showcase's spot behind its picture, the window's picture and touch panes on the stage, the drag and
+   press hints' labels light.  The generator's 3D view and the boards' drawings stay light (the review's second step). */
+:where(:root[data-theme="dark"]) .lib-page { --bg:#121214; --well:#121214; --paper:var(--bg);
+  --lib-stage:radial-gradient(130% 85% at 50% 30%, #4b4b51 0%, #303034 55%, #232326 100%) #2b2b2f; }
+:where(:root[data-theme="dark"]) .lib .lib-card { background:var(--lib-stage); }
+:where(:root[data-theme="dark"]) .lib .lib-showcase { background:radial-gradient(60% 120% at 10% 45%, #4b4b51 0%, #2a2a2e 45%, #1c1c1e 100%) #2b2b2f; }
+:where(:root[data-theme="dark"]) .lib .lib-shot { background:transparent; }
+:where(:root[data-theme="dark"]) .lib .lib-shot-detail,:where(:root[data-theme="dark"]) .lib .lib-touch-pane { background:var(--lib-stage); }
+:where(:root[data-theme="dark"]) .lib-drag-label { color:rgba(245,245,247,.92); text-shadow:0 0 2px #000, 0 0 6px rgba(0,0,0,.8); }

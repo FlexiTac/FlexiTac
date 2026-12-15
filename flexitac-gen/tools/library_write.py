@@ -10,7 +10,8 @@ by key).  So each fit here is made from the request the page sends for it, not f
 - web/library/parts.json (hand-maintained; a private importer wrote it once from the multi-gripper video's
   recipes) gives each part's mesh, the face the page selects (the request's selection with seed facets, its base
   and, for the UMI finger, its border) and its variants: a pitch and a fill, the only options a variant sets, beside
-  the part's own (rotation none on four recipes);
+  the part's own (rotation none on five parts, the page's default as well since the user's decision of 2026-12-15,
+  "parallel to the base edge by default": every sensor is fitted with it);
 - every other option is the page's default, read from web/gen.html's Resolution step (the generator's page,
   web/index.html until 2026-11-16) as main.js readOptions reads
   it (each [data-option] control of #cadConfig, a disabled one sending nothing: under the default objective

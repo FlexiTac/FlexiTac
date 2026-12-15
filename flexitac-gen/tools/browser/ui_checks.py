@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -61,6 +62,17 @@ def boot(page):
 
 def status(page):
     return page.inner_text("#status")
+
+
+def build_of(page):
+    """The shown build's id (the status line's data-build: Rectangular's line is the conclusion, without the id)."""
+    return page.get_attribute("#status", "data-build")
+
+
+def valid(page):
+    """A valid build shown: Rectangular's status line "R × C · P mm · N of N checks pass" (with its warnings: is-warning)."""
+    return page.evaluate("() => { const s = document.querySelector('#status'); return ['is-ok', 'is-warning'].some(c => s.classList.contains(c)); }") \
+        and bool(re.match(r"\d+ × \d+ · [0-9.]+( × [0-9.]+)? mm · (\d+) of \2 checks pass", status(page)))
 
 
 def downloads_disabled(page):
@@ -124,6 +136,42 @@ def part_boot_and_limits(browser):
     expected = {kind: [f"{r['topic']}: {r['requirement']}{r['reason']}" for r in requirements if r["kind"] == kind] for kind in ("order_option", "review_note")}
     check("the manufacturing note lists /api/default profile.order_requirements (order options, review notes, reasons)",
           shown["options"] == expected["order_option"] and shown["notes"] == expected["review_note"], shown)
+    # UI review 2026-12-14: the order options' values on one line out of the fold ("Order settings"), from the same records,
+    # with a Copy button; the fold is "Why these settings".
+    values = {r["id"]: r["values"] for r in requirements if r["kind"] == "order_option"}
+    mm = lambda value: f"{value:g} mm"
+    line = " · ".join(["Flex", f"{values['fpc_thickness']['fpc_layers']} layers", mm(values["fpc_thickness"]["fpc_thickness_mm"]),
+                       f"{values['copper_weight']['copper_weight_oz']:g} oz", values["surface_finish"]["surface_finish"],
+                       f"gold fingers {mm(values['gold_finger_thickness']['gold_finger_thickness_mm'])}",
+                       f"PI stiffener {mm(values['pi_stiffener']['thickness_mm'])}", f"outline ±{mm(values['outline_tolerance']['outline_tolerance_mm'])}"])
+    row = page.evaluate("""() => ({text: document.getElementById('orderSettings').textContent.replace(/\\u00a0/g, ' '), copy: !document.getElementById('orderCopy').disabled,
+        fold: document.querySelector('#manufacturingNote > summary').textContent, upload: document.querySelector('.order-upload').textContent,
+        approval: document.body.textContent.includes('production approval')})""")
+    check("Order settings: the profile's order options on one line, out of the fold, with Copy and what to do on the upload (no 'production "
+          "approval' on the page); the fold 'Why these settings'",
+          row == {"text": line, "copy": True, "fold": "Why these settings", "approval": False,
+                  "upload": "Upload each ZIP as its own design, then compare JLCPCB's preview with the drawings above."}
+          and line == "Flex · 2 layers · 0.2 mm · 1 oz · ENIG · gold fingers 0.3 mm · PI stiffener 0.1 mm · outline ±0.05 mm", (row, line))
+    # UI review 2026-12-14, D11: the row in Chinese by its 中文 button (the same values round Chinese words, its label, Copy and
+    # the line on the upload; lang zh-Hans on them), kept in the address as ?lang=zh with no history entry; English again
+    # by the button, the address bare; the rest of the page English throughout.
+    zh_row = """() => ({label: document.getElementById('orderLabel').textContent, text: document.getElementById('orderSettings').textContent.replace(/\\u00a0/g, ' '),
+        copy: document.getElementById('orderCopy').textContent, upload: document.getElementById('orderUpload').textContent, other: document.getElementById('orderLang').textContent,
+        langs: ['orderLabel', 'orderSettings', 'orderUpload', 'orderLang'].map(id => document.getElementById(id).getAttribute('lang')),
+        search: location.search, entries: history.length, title: document.querySelector('#downloadsTitle').textContent.trim()})"""
+    english = page.evaluate(zh_row)
+    page.evaluate("() => document.getElementById('orderLang').click()"); page.wait_for_timeout(200)
+    chinese = page.evaluate(zh_row)
+    page.evaluate("() => document.getElementById('orderLang').click()"); page.wait_for_timeout(200)
+    again = page.evaluate(zh_row)
+    check("Order settings: 中文 puts the row in Chinese (the profile's values, its label 下单参数, 复制 and the line on the upload, lang zh-Hans), ?lang=zh in "
+          "the address with no history entry; English puts it back, the address bare; nothing else on the page changes",
+          english["other"] == "中文" and english["langs"] == [None, None, None, "zh-Hans"] and english["label"] == "Order settings"
+          and chinese["label"] == "下单参数" and chinese["copy"] == "复制" and chinese["other"] == "English"
+          and chinese["text"] == "FPC 软板 · 2 层 · 板厚 0.2 mm · 铜厚 1 oz · 表面处理 ENIG · 金手指厚度 0.3 mm · PI 补强 0.1 mm · 外形公差 ±0.05 mm"
+          and chinese["upload"].startswith("每个 ZIP 单独上传") and chinese["langs"] == ["zh-Hans", "zh-Hans", "zh-Hans", "en"]
+          and chinese["search"].endswith("lang=zh") and chinese["entries"] == english["entries"] and chinese["title"] == english["title"]
+          and again == english, (english, chinese, again))
     note = page.inner_text("#manufacturingNote")
     # The order of 2026-11-06: JLC's 2-layer 0.2 mm FPC, the bottom copper empty, with a 0.1 mm PI stiffener (0.2 + 0.1 mm,
     # the 0.3 mm gold fingers by JLC's rule; the user's decision of 2026-11-06, 0.225 mm before).
@@ -184,15 +232,29 @@ def part_nudges_and_advice(browser):
     boot(page)
     page.fill("#columnWidth", "1.9")
     first = page.inner_text("#columnWidthMessage")
-    check("electrode wider than pitch - 0.25 mm gets immediate advice", "At most 1.75" in first, first)
+    gap = "2 mm pitch needs electrodes of at most 1.75 mm (now 1.9 mm)."
+    check("electrode wider than pitch - 0.25 mm gets immediate advice, in the form's words", first.strip() == gap, first)
     page.wait_for_timeout(1200)  # live /api/validate
     live = page.inner_text("#columnWidthMessage")
-    check("the live server verdict replaces the advice (E_ELECTRODE_GAP at the field)", "E_ELECTRODE_GAP" in live and "At most 1.75" not in live, live)
+    check("the live server verdict (E_ELECTRODE_GAP) replaces the advice at the field, in the same words", live.strip() == gap
+          and "E_ELECTRODE_GAP" not in live and page.evaluate("() => !document.querySelector('#columnWidthMessage code')"), live)
     count = len(sent)
     page.click("#generate"); settle(page)
     check("advice does not block Generate; the server rejects with the field error", len(sent) == count + 1
-          and "E_ELECTRODE_GAP" in page.inner_text("#columnWidthMessage") and page.get_attribute("#columnWidth", "aria-invalid") == "true",
+          and page.inner_text("#columnWidthMessage").strip() == gap and page.get_attribute("#columnWidth", "aria-invalid") == "true",
           status(page))
+    # A pitch edit that leaves the (edited) electrode too wide: said under the pitch; Generate opens Advanced Customization
+    # and focuses Column electrode (UI review 2026-12-14, 5.2).
+    page.fill("#columnWidth", "1"); page.fill("#pitchX", "1")
+    under = [page.inner_text("#pitchXMessage").strip(), page.inner_text("#columnWidthMessage").strip()]
+    page.evaluate("() => { document.querySelector('#formCustomize').open = false; }")
+    page.click("#generate"); settle(page)
+    check("a pitch that leaves the electrode too wide is said under the pitch; Generate opens Advanced Customization and focuses Column electrode",
+          under == ["1 mm pitch needs electrodes of at most 0.75 mm (now 1 mm).", ""]
+          and page.inner_text("#pitchXMessage").strip() == under[0] and page.get_attribute("#columnWidth", "aria-invalid") == "true"
+          and page.evaluate("() => document.querySelector('#formCustomize').open && document.activeElement.id === 'columnWidth'"),
+          [under, page.inner_text("#pitchXMessage"), page.evaluate("() => document.activeElement.id")])
+    page.fill("#pitchX", "2")
     page.fill("#columnWidth", "1.4"); page.fill("#columnPins", "8")
     pins = page.inner_text("#columnPinsMessage")
     check("connector pins below the channel count get immediate advice", "At least 32" in pins, pins)
@@ -220,7 +282,7 @@ def part_nudges_and_advice(browser):
     page.click("#generate"); settle(page)
     after = page.inner_text("#columnWidthMessage")
     check("with a wrongly inferred gap the advice shows, but Generate runs and the valid build is accepted",
-          "At most 1" in advice and page.evaluate("() => document.querySelector('#status').classList.contains('is-ok')")
+          "at most 1 mm (now 1.5 mm)" in advice and page.evaluate("() => document.querySelector('#status').classList.contains('is-ok')")
           and after.strip() == "" and page.get_attribute("#columnWidth", "aria-invalid") == "false", [advice, status(page), after])
     page.close()
 
@@ -249,7 +311,7 @@ def part_row_traces(browser):
           and result["design"]["routing"]["row_sides"] == "both" and row_bus.get("sides") == "both", (body.get("routing"), result["manifest"].get("row_bus"), row_bus.get("sides")))
     _, default, _ = api("/api/default")
     check("/api/default's generic design names both", default["design"]["routing"].get("row_sides") == "both", default["design"]["routing"])
-    first_id = status(page).split()[2]
+    first_id = build_of(page)
     limits = default["profile"]["limits"]
     bounds = "() => ['columns', 'topTailLength', 'bottomTailLength'].map(id => [document.getElementById(id).min, document.getElementById(id).max])"
     # The generic template's bus is diagonal-bus/11 (CAD mode's rule set and construction, P5-diagonal-bus.md sections 20, 24,
@@ -282,7 +344,7 @@ def part_row_traces(browser):
               and built.get("manifest", {}).get("row_bus") == bus and built["manifest"]["build_id"] == expected["manifest"]["build_id"]
               and not stale(page) and row_bus.get("sides") == (None if choice == "channel" else choice),
               (edited, sent.get("routing"), built.get("manifest", {}).get("row_bus"), row_bus.get("sides")))
-    check("Both again gives the boot build back", status(page).split()[2] == first_id, (status(page), first_id))
+    check("Both again gives the boot build back", build_of(page) == first_id, (status(page), first_id))
     check("row traces part: no console errors", not console_errors(page), console_errors(page))
     page.close()
 
@@ -327,7 +389,7 @@ def _stacked_pin1(browser, width, height):
         page.click(f'[data-assembly-mode="{view}"]'); page.wait_for_timeout(250)
         problems, rings = stacked_pin1(page)
         check(f"the default build as the form opens{at}, {view} view: the two boards' pin-1 rings differ in colour, do not overlap, neither "
-              "takes in the other board's triangle and each rounds its own", status(page).startswith("Valid build") and problems == [], (problems, rings))
+              "takes in the other board's triangle and each rounds its own", valid(page) and problems == [], (problems, rings))
         covered, counts = pin1_strokes(page)
         check(f"the default build as the form opens{at}, {view} view: both pin-1 rings drawn above both boards (each ring's stroke its own "
               "colour over the other board)", covered == [], (covered, counts))
@@ -349,7 +411,7 @@ def _stacked_pin1(browser, width, height):
             page.click(f'[data-assembly-mode="{view}"]'); page.wait_for_timeout(250)
             problems, rings = stacked_pin1(page)
             check(f"stacked pin 1, {name}, {view} view: the two boards' pin-1 rings differ in colour, do not overlap, neither takes in the "
-                  "other board's triangle and each rounds its own", status(page).startswith("Valid build") and problems == [], (problems, rings))
+                  "other board's triangle and each rounds its own", valid(page) and problems == [], (problems, rings))
             page.evaluate(PIN1_HOME)
             home, _ = stacked_pin1(page, margin=2.0)
             steps = sorted((ring["layer"], ring["step"]) for ring in rings)
@@ -397,7 +459,7 @@ def _stacked_pin1(browser, width, height):
 def part_stale(browser):
     page = new_page(browser)
     boot(page)
-    first_id = status(page).split()[2]
+    first_id = build_of(page)
     edits = {"name": "Tactile FPC 12x32 b", "rows": "11", "columns": "31", "pitchX": "2.1", "pitchY": "2.1", "rowWidth": "1.3",
              "columnWidth": "1.3", "topTailLength": "13", "bottomTailLength": "8", "connectorSide": "left", "rowLayer": "bottom",
              "scanOrder": "reverse", "rowPins": "16", "columnPins": "40"}
@@ -407,20 +469,21 @@ def part_stale(browser):
         old = page.input_value(f"#{control}")
         (page.select_option if tag == "SELECT" else page.fill)(f"#{control}", new)
         page.wait_for_timeout(30)
-        on = stale(page) and all(downloads_disabled(page)) and first_id in page.inner_text("#staleBanner")
+        on = stale(page) and all(downloads_disabled(page)) and "tactile-fpc-" not in page.inner_text("#staleBanner")
         (page.select_option if tag == "SELECT" else page.fill)(f"#{control}", old)
         page.wait_for_timeout(30)
         off = not stale(page) and not any(downloads_disabled(page))
         if not (on and off):
             bad.append((control, on, off))
-    check("editing each of the 14 controls shows the stale banner and disables all 7 downloads; reverting restores them", not bad, bad)
+    check("editing each of the 14 controls shows the stale banner (without build ids) and disables all 7 downloads; reverting restores them", not bad, bad)
     page.fill("#rows", "10")
     page.wait_for_timeout(1300)
     banner = page.inner_text("#staleBanner")
     page.click("#regenerate"); settle(page)
-    new_id = status(page).split()[2]
-    check("Regenerate clears the stale state and the live 'would become' id equals the new build",
-          not stale(page) and not any(downloads_disabled(page)) and new_id != first_id and new_id in banner, [banner[:160], new_id])
+    new_id = build_of(page)
+    check("the live verdict says the changed form validates, without a build id; Regenerate clears the stale state with a new build",
+          not stale(page) and not any(downloads_disabled(page)) and new_id != first_id and "The changed form validates." in banner
+          and "tactile-fpc-" not in banner and "Regenerate" in banner, [banner[:160], new_id])
     page.screenshot(path=f"{SHOTS}/stale_cleared.png")
     # an edit while a build runs leaves the arriving result stale
     held = []
@@ -432,6 +495,34 @@ def part_stale(browser):
     check("downloads and Generate are disabled during a build; an edit made meanwhile leaves the result stale",
           during and stale(page) and all(downloads_disabled(page)), page.inner_text("#staleBanner")[:120])
     page.screenshot(path=f"{SHOTS}/stale_banner.png")
+    page.close()
+    # The design name follows Rows x Columns until the visitor edits it (UI review 2026-12-14, 3.2).
+    page = new_page(browser)
+    boot(page)
+    page.fill("#rows", "16"); page.fill("#columns", "16")
+    followed = page.input_value("#name")
+    page.click("#generate"); settle(page)
+    page.fill("#name", "My pad"); page.fill("#rows", "8")
+    check("the design name follows Rows x Columns (a 16 x 16 build is tactile-fpc-16x16-...) until the name is edited",
+          followed == "Tactile FPC 16x16" and "tactile-fpc-16x16-" in page.inner_text("#downloadNote") and page.input_value("#name") == "My pad",
+          [followed, page.input_value("#name")])
+    # Each electrode is half its pitch and follows it until the visitor edits that electrode (UI review 2026-12-14, 5.1).
+    page.fill("#pitchX", "4"); page.fill("#pitchY", "1")
+    halves = [page.input_value("#columnWidth"), page.input_value("#rowWidth")]
+    page.fill("#columnWidth", "1.5"); page.fill("#pitchX", "3")
+    check("the electrodes follow their pitch (half of it) until the electrode is edited", halves == ["2", "0.5"]
+          and page.input_value("#columnWidth") == "1.5" and page.input_value("#rowWidth") == "0.5", [halves, page.input_value("#columnWidth")])
+    page.close()
+    # In two columns the form stays in sight as the results scroll by; "Downloads" under Generate scrolls to them and keeps
+    # the mode (UI review 2026-12-14, 5.3).
+    page = new_page(browser, width=1440)
+    boot(page)
+    page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)"); page.wait_for_timeout(100)
+    sticky = page.evaluate("() => { const g = document.getElementById('generate').getBoundingClientRect(); return g.top >= 0 && g.bottom <= innerHeight; }")
+    page.evaluate("() => window.scrollTo(0, 0)"); page.click("#toDownloads"); page.wait_for_timeout(1200)
+    there = page.evaluate("() => { const d = document.querySelector('.downloads').getBoundingClientRect(); return [d.top < innerHeight && d.bottom > 0, document.body.dataset.mode, location.hash]; }")
+    check("the form column stays in sight at the page's end; Downloads under Generate scrolls to the Downloads card, the mode kept",
+          sticky and there == [True, "rect", "#rect"], [sticky, there])
     page.close()
 
 
@@ -524,7 +615,7 @@ def part_zoom(browser):
         const p = pane.getBoundingClientRect();
         return {scale: svg.getScreenCTM().a, marker: Math.max(m.width, m.height), ring: g.width, inside: g.left >= p.left && g.right <= p.right && g.top >= p.top && g.bottom <= p.bottom}; })""")
     check("40x32 at 6/5 mm (about 1.3 px/mm): the pin-1 ring is 18 px across and inside the pane although the marker is about 1 px",
-          status(page).startswith("Valid build") and all(b["ring"] >= 17 and b["inside"] for b in big), big)
+          valid(page) and all(b["ring"] >= 17 and b["inside"] for b in big), big)
     page.locator(".previews").screenshot(path=f"{SHOTS}/large_board_previews.png")
     page.close()
 
@@ -546,8 +637,10 @@ def part_drc_and_failures(browser):
             rows = page.evaluate("""key => [...document.querySelectorAll('#drc-' + key + ' tbody tr')].map(tr => ({rule: tr.dataset.rule,
                 cells: [...tr.children].map(td => td.innerText)}))""", key)
             got = {r["rule"]: r["cells"] for r in rows}
-            if set(got) != set(checks) | {"registration"}:
-                bad.append((key, "rules", sorted(set(got) ^ (set(checks) | {"registration"}))))
+            # the registration once, in the Row FPC's table (UI review 2026-12-14, 5.5: the headers add up to the total)
+            want = set(checks) | ({"registration"} if key == "row" else set())
+            if set(got) != want:
+                bad.append((key, "rules", sorted(set(got) ^ want)))
             for rule, record in checks.items():
                 cells = got.get(rule)
                 if not cells:
@@ -583,6 +676,18 @@ def part_drc_and_failures(browser):
           row[0] == "is-fail" and "0.150 mm" in row[1] and "FAIL" in row[1] and "3 violations" in row[1]
           and page.evaluate("() => document.querySelector('#columnCard').classList.contains('has-drc-failure')") and all(downloads_disabled(page)), row)
     page.screenshot(path=f"{SHOTS}/drc_failure.png", full_page=True)
+    # the issue's "Column FPC DRC" is a button (the review of 2026-12-14, 3.3): it opens the folded panel at that board's
+    # table and leaves the address, and so the mode, as it is; an unknown hash (#drc-row) keeps the mode too
+    page.evaluate("() => { document.getElementById('drcPanel').open = false; scrollTo(0, 0); }")
+    page.click("#summary [data-drc=column]"); page.wait_for_timeout(200)
+    drc_link = page.evaluate("""() => ({tag: document.querySelector('#summary [data-drc=column]').tagName, open: document.getElementById('drcPanel').open,
+        hash: location.hash, mode: document.body.dataset.mode, top: Math.round(document.getElementById('drc-column').getBoundingClientRect().top), height: innerHeight})""")
+    page.evaluate("() => { location.hash = '#drc-row'; }"); page.wait_for_timeout(200)
+    drc_link["mode_after_hash"] = page.evaluate("() => document.body.dataset.mode")
+    page.evaluate("() => { location.hash = '#rect'; }"); page.wait_for_timeout(200)
+    check("a failed build's \"Column FPC DRC\" is a button that opens the design checks at the Column FPC's table; the address and the mode stay, and an unknown hash (#drc-row) keeps Rectangular",
+          drc_link["tag"] == "BUTTON" and drc_link["open"] and drc_link["hash"] == "#rect" and drc_link["mode"] == "rect"
+          and 0 <= drc_link["top"] < drc_link["height"] and drc_link["mode_after_hash"] == "rect", drc_link)
     # failures clear previous previews
     cases = [("json500", lambda r: r.fulfill(status=500, content_type="application/json", body=json.dumps({"ok": False, "code": "E_INTERNAL", "error": "boom"})), "E_INTERNAL"),
              ("html502", lambda r: r.fulfill(status=502, content_type="text/html", body="<h1>bad gateway</h1>"), "HTTP_502"),
@@ -707,7 +812,7 @@ def part_downloads_and_http(browser):
     page.fill("#rows", "11"); page.click("#generate"); settle(page)
     page.unroute("**/api/generate")
     INJECTED.append("503")
-    check("503 E_HTTP_BUSY with Retry-After is retried until the build succeeds", count["n"] == 3 and status(page).startswith("Valid build"), [count["n"], status(page)[:80]])
+    check("503 E_HTTP_BUSY with Retry-After is retried until the build succeeds", count["n"] == 3 and valid(page), [count["n"], status(page)[:80]])
     count["n"] = 0
 
     def timeout(route):
@@ -720,7 +825,7 @@ def part_downloads_and_http(browser):
     page.fill("#rows", "12"); page.click("#generate"); settle(page)
     page.unroute("**/api/generate")
     INJECTED.append("408")
-    check("408 E_HTTP_TIMEOUT is retried once", count["n"] == 2 and status(page).startswith("Valid build"), count["n"])
+    check("408 E_HTTP_TIMEOUT is retried once", count["n"] == 2 and valid(page), count["n"])
     page.route("**/api/export/top-gerber", lambda r: r.fulfill(status=422, content_type="application/json", body=json.dumps(
         {"ok": False, "code": "E_EXPORT_BLOCKED", "error": "blocked", "validation": {"errors": [{"code": "E_ROWS_RANGE", "message": "rows", "field": "matrix.rows"}], "warnings": []}})))
     page.click('[data-export="top-gerber"]'); page.wait_for_timeout(500)
@@ -730,12 +835,12 @@ def part_downloads_and_http(browser):
           "Export failed: E_EXPORT_BLOCKED" in status(page) and "E_ROWS_RANGE" in page.inner_text("#summary"), status(page)[:100])
     # a late export does not overwrite the status of a newer build
     page.click("#generate"); settle(page)
-    old = status(page).split()[2]
+    old = build_of(page)
     held = []
     page.route("**/api/export/project", lambda route: held.append(route))
     page.click('[data-export="project"]'); page.wait_for_timeout(300)
     page.fill("#rows", "10"); page.click("#generate"); settle(page)
-    new = status(page).split()[2]
+    new = build_of(page)
     with page.expect_download() as info:
         held[0].continue_()
     page.unroute("**/api/export/project"); page.wait_for_timeout(400)
@@ -865,9 +970,9 @@ def part_clean_interface(browser):
                 tagLines: Math.round(tag.getBoundingClientRect().height / parseFloat(getComputedStyle(tag).lineHeight)), tagBelow: tag.getBoundingClientRect().top >= a.bottom,
                 modes: [...m.querySelectorAll('span')].map(s => s.textContent), line: block.querySelector('.masthead-tagline').textContent.replace(/\\s+/g, ' ').trim(),
                 links: [...block.querySelectorAll('a')].map(a => [a.textContent, a.href, a.target, a.rel])}; }""")
-    check("clean: the title is FlexiTac-Gen (page and tab), the mode switch right after it (beside it, under 48 px off) and large "
-          "(at least 40 px tall, 16 px text), its modes Rectangular and Gen by Surface",
-          title["title"] == title["h1"] == "FlexiTac-Gen" and title["next"] and 0 <= title["gap"] < 48 and title["middle"] < 6
+    check("clean: the title is FlexiTac-Gen (the page's; the tab's 'Rectangular · FlexiTac-Gen', UI review 2026-12-14 section 10), "
+          "the mode switch right after it (beside it, under 48 px off) and large (at least 40 px tall, 16 px text), its modes Rectangular and Gen by Surface",
+          title["title"] == "Rectangular · FlexiTac-Gen" and title["h1"] == "FlexiTac-Gen" and title["next"] and 0 <= title["gap"] < 48 and title["middle"] < 6
           and title["height"] >= 40 and title["font"] >= 16 and title["modes"] == ["Rectangular", "Gen by Surface"], title)
     check("clean: on the header's right FlexiTac's GitHub and Discord with their marks (as on flexitac.github.io), each in a new tab, "
           "centred on the title's line like the mode switch, at the header's right padding",
@@ -894,17 +999,23 @@ def part_clean_interface(browser):
     check("clean: the Rectangular mode's page never says CAD (its text in sight, the tab, tooltips and labels)", words == [], [word[:200] for word in words])
     total = page.inner_text("#drcTotal")
     check("clean: a clean pass shows no summary box, the status line and the design checks' one line",
-          status(page).startswith("Valid build") and not page.is_visible("#summary") and re.fullmatch(r"✓ all \d+ checks pass", total), (status(page), total))
+          valid(page) and not page.is_visible("#summary") and total == "✓ all pass", (status(page), total))
     buttons = page.evaluate("() => [...document.querySelectorAll('[data-download], [data-export]')].map(b => [b.textContent.trim(), b.checkVisibility(), !b.disabled])")
     check("clean: the two Gerber ZIPs are in sight and enabled, the other five files folded under More files (enabled)",
           len(buttons) == 7 and [name for name, seen, _ in buttons if seen] == ["Top FPC Gerber ZIP", "Bottom FPC Gerber ZIP"] and all(ready for *_, ready in buttons), buttons)
     page.click("#moreFiles > summary"); page.wait_for_timeout(100)
     # The two Gerber ZIPs first and set off (the user's request of 2026-10-30): filled, bold (semibold, 600, as the other large
     # pills since the Apple-style theme of 2026-11-04, web/theme.css), taller than the others.
-    order = page.evaluate("""() => [...document.querySelectorAll('.download-actions button')].map(b => { const s = getComputedStyle(b);
+    # Advanced Customization's five saves under More files are Gen by Surface's (UI review 2026-12-14, 4.6): in Rectangular
+    # not rendered at all (display none: not shown, not focusable, not announced), so the order is the buttons in sight.
+    twins = page.evaluate("""() => [...document.querySelectorAll('#moreFiles [data-cad-save]')].map(b =>
+        [b.textContent.trim(), b.checkVisibility(), getComputedStyle(b).display])""")
+    check("clean: Advanced Customization's five saves (Gen by Surface's) are not rendered under More files in Rectangular",
+          len(twins) == 5 and all(not seen and display == "none" for _, seen, display in twins), twins)
+    order = page.evaluate("""() => [...document.querySelectorAll('.download-actions button')].filter(b => b.checkVisibility()).map(b => { const s = getComputedStyle(b);
         return [b.textContent.trim(), Number(s.fontWeight), s.backgroundColor, Math.round(b.getBoundingClientRect().height)]; })""")
     check("clean: the Top and Bottom FPC Gerber ZIPs come first among the downloads, filled, bold and taller than the others",
-          [name for name, *_ in order[:2]] == ["Top FPC Gerber ZIP", "Bottom FPC Gerber ZIP"] and all(weight >= 600 for _, weight, _, _ in order[:2])
+          len(order) == 7 and [name for name, *_ in order[:2]] == ["Top FPC Gerber ZIP", "Bottom FPC Gerber ZIP"] and all(weight >= 600 for _, weight, _, _ in order[:2])
           and all(fill != "rgb(255, 255, 255)" for _, _, fill, _ in order[:2]) and all(fill == "rgb(255, 255, 255)" for _, _, fill, _ in order[2:])
           and min(height for *_, height in order[:2]) > max(height for *_, height in order[2:]), order)
     # No legend or notes under it since the user's request of 2026-11-06 ("这部分的解释说明可以去掉").
@@ -995,6 +1106,20 @@ LIBRARY_HEADER = """() => { const m = document.querySelector('.masthead .mode-pi
 # its own line (+46).
 LIBRARY_MAST = {1440: 104, 1200: 104, 1131: 104, 1130: 104, 1120: 104, 1110: 104, 1101: 104, 1100: 158, 900: 158, 800: 178, 601: 178,
                 600: 178, 521: 178, 520: 173, 500: 173, 486: 173, 481: 173, 480: 173, 479: 219, 430: 219, 390: 239, 360: 239}
+# The same header where the system font (system-ui, fontconfig's choice) is Noto Sans, narrower than DejaVu Sans (this
+# machine since 2026-12; the review of 2026-12-14 found the table above failing on the unchanged page): the line under
+# the title on one line from 760 px (800: 158), the link beside the switch down to 443 px (479: 173); the rest the same.
+LIBRARY_MAST_NOTO = {**LIBRARY_MAST, 800: 158, 479: 173}
+# The narrowest width with the link beside the mode switch, by the system font.
+LIBRARY_BESIDE_FROM = {"Noto Sans": 443}
+
+
+def system_font():
+    """The family Chromium on Linux takes for system-ui (fontconfig), or "" where fc-match is missing."""
+    try:
+        return subprocess.run(["fc-match", "-f", "%{family}", "system-ui"], capture_output=True, text=True, timeout=10).stdout.split(",")[0].strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
 # Below 360 px (an iPhone SE with Display Zoom: 320; the review of 2026-11-05): the header within the window's 20 px gutters
 # and the title clear of the community links, on both pages (styles.css's and theme.css's rules below 360 px); and from
 # 360 to 374 px (the review of 2026-11-06: the mode switch had left 5 to 15 px on its right there).
@@ -1026,15 +1151,16 @@ def part_library_header(browser):
     page = new_page(browser, width=1440, folded=True)
     boot(page)
     misfits, index_boxes = [], {}
-    for width, mast in LIBRARY_MAST.items():
+    font = system_font()
+    for width, mast in (LIBRARY_MAST_NOTO if font == "Noto Sans" else LIBRARY_MAST).items():
         page.set_viewport_size({"width": width, "height": 1000}); page.wait_for_timeout(40)
         header = page.evaluate(LIBRARY_HEADER)
         index_boxes[width] = header["boxes"]
-        beside = width >= 480
+        beside = width >= LIBRARY_BESIDE_FROM.get(font, 480)
         if abs(header["mast"] - mast) > 0.5 or header["beside"] != beside or (beside and header["after"] != 12) or header["overflow"] > 0:
             misfits.append([width, header["mast"], header["beside"], header["after"], header["overflow"]])
-    check("library header: on gen.html the Library link 12 px after the mode switch, on its line from 480 to 1440 px and on its own "
-          "below; the header 104 px at 1440 px and as before everywhere but at 479 px and below (+46 px)", misfits == [], misfits[:6])
+    check(f"library header: on gen.html the Library link 12 px after the mode switch, on its line from {LIBRARY_BESIDE_FROM.get(font, 480)} to 1440 px and on its own "
+          f"below; the header 104 px at 1440 px and as before everywhere but there (+46 px) (system font {font or 'unknown'})", misfits == [], misfits[:6])
     narrow = narrow_header(page)
     check("library header: below 375 px (374 to 360, 359, 340, 320) gen.html's header within the window, the title clear of the community links",
           narrow == [], narrow[:3])
@@ -1167,6 +1293,11 @@ def part_looks(browser):
     look = page.evaluate(LOOK_STATE)
     check("looks: Photo by default, its button pressed, the outline the photo's open PI and the ENIG shown in every view",
           look[0] == "photo" and look[1] == ["photo"] and all(view == ["rgb(223, 132, 1)", "inline"] for view in look[2]), look)
+    # The switch sits in the Row FPC card's title row, at its right, with no row of its own (UI review 2026-12-14, 5.7).
+    place = page.evaluate("""() => { const bar = document.querySelector('.look-bar'), title = document.getElementById('rowTitle').getBoundingClientRect();
+        const box = bar.getBoundingClientRect(), heads = ['rowCard', 'columnCard'].map(id => document.querySelector('#' + id + ' > header').getBoundingClientRect().height);
+        return [bar.parentElement.matches('#rowCard > header'), box.left > title.right, box.top < title.bottom && box.bottom > title.top, heads[0] === heads[1]]; }""")
+    check("looks: the switch in the Row FPC card's title row, right of the title, the two cards' headers level", place == [True] * 4, place)
     page.click('button[data-look="diagram"]'); page.wait_for_timeout(200)
     diagram = page.evaluate(LOOK_STATE)
     check("looks: Diagram gives the server SVG's colours and hides the look's layers in every view",
@@ -1232,7 +1363,7 @@ def part_stacked_orbit(browser):
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x - 50, y, steps=5); page.mouse.up(); page.wait_for_timeout(150)
     page.fill("#rows", "8"); page.click("#regenerate" if page.is_visible("#regenerate") else "#generate"); settle(page)
     kept = page.evaluate(ORBIT_STATE)
-    check("orbit: the angles hold across a new design", kept[0] == "57,0" and status(page).startswith("Valid build"), kept)
+    check("orbit: the angles hold across a new design", kept[0] == "57,0" and valid(page), kept)
     page.evaluate("() => document.querySelector('#stackedPreview').scrollIntoView({block: 'center'})")
     box = page.locator("#stackedPreview").bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -1723,6 +1854,51 @@ def part_figure_controls(browser):
         page.close()
 
 
+def part_mode_keys(browser):
+    """The header's mode switch by the keyboard (the review of 2026-12-14): on gen.html an arrow key moves the focus to the
+    other mode and leaves the page's mode as it was (a radio group's arrows had switched the page); Enter, or Space, then
+    chooses it.  On the Library the same switch is two links: an arrow key leaves the page where it is, Enter follows."""
+    page = new_page(browser, width=1440, height=900, folded=True)
+    page.goto(GEN_URL); page.wait_for_timeout(800)
+    mode = lambda: page.evaluate("() => [document.body.dataset.mode, location.hash, document.activeElement.id]")
+    page.focus("#modeCad")
+    steps = {}
+    for key in ("ArrowLeft", "Enter", "ArrowRight", "Space", "ArrowDown"):
+        page.keyboard.press(key); page.wait_for_timeout(300)
+        steps[key] = mode()
+    check("mode keys: on gen.html an arrow moves the focus and keeps the mode, Enter and Space choose the focused mode",
+          steps == {"ArrowLeft": ["cad", "", "modeRect"], "Enter": ["rect", "#rect", "modeRect"], "ArrowRight": ["rect", "#rect", "modeCad"],
+                    "Space": ["cad", "", "modeCad"], "ArrowDown": ["cad", "", "modeRect"]}, steps)
+    check("mode keys: on gen.html the focused mode's ring drawn", page.evaluate(
+        "() => getComputedStyle(document.querySelector('#modeRect + span')).outlineStyle") == "solid")
+    check("mode keys: gen.html no console errors", not [m for m in page.logs if m[0] in ("error", "pageerror")], page.logs[:4])
+    page.goto(URL); page.wait_for_timeout(800)
+    page.focus("nav.mode-links a >> nth=0")
+    page.keyboard.press("ArrowRight"); page.wait_for_timeout(300)
+    stayed = page.url
+    page.keyboard.press("Enter"); page.wait_for_load_state(); page.wait_for_timeout(500)
+    check("mode keys: on the Library an arrow on the switch leaves the page where it is, Enter follows the link",
+          stayed == URL and page.url == RECT_URL, (stayed, page.url))
+    page.close()
+
+
+def part_skip_link(browser):
+    """Skip to main content (the review of 2026-12-14): on both pages the first Tab reaches it, drawn only while focused;
+    Enter moves the focus into <main> (the next Tab lands inside it) and leaves the address, and so the mode, as it was."""
+    for path, inside in ((RECT_URL, "rect"), (URL, None)):
+        page = new_page(browser, width=1440, height=900, folded=True)
+        page.goto(path); page.wait_for_timeout(1000)
+        hidden = page.evaluate("() => { const r = document.querySelector('.skip-link').getBoundingClientRect(); return r.width <= 1 && r.height <= 1; }")
+        page.keyboard.press("Tab"); page.wait_for_timeout(150)
+        first = page.evaluate("() => { const n = document.activeElement; const r = n.getBoundingClientRect(); return [n.textContent, r.width > 100 && r.height > 20 && r.top >= 0]; }")
+        page.keyboard.press("Enter"); page.wait_for_timeout(200)
+        page.keyboard.press("Tab"); page.wait_for_timeout(150)
+        after = page.evaluate("() => [Boolean(document.activeElement.closest('main')), location.href, document.body.dataset.mode || null]")
+        check(f"skip link {path}: hidden until focused, the first Tab's, Enter moves the focus into <main>, the address and the mode kept",
+              hidden and first == ["Skip to main content", True] and after == [True, path, inside], (hidden, first, after))
+        page.close()
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -1730,6 +1906,8 @@ def main():
                  part_aria, part_downloads_and_http, part_figure_controls)
         parts += (part_library_header,)  # the header's Library link (2026-11-05)
         parts += (part_footer,)  # the FlexiTac team's footer (2026-11-15)
+        parts += (part_mode_keys,)  # the header's mode switch by the keyboard (the review of 2026-12-14)
+        parts += (part_skip_link,)  # Skip to main content on both pages (the review of 2026-12-14)
         chosen = [part for part in parts if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]]
         for part in chosen:
             print(f"--- {part.__name__}", flush=True)

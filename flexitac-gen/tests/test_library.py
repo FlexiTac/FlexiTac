@@ -5,7 +5,8 @@
   shots/<id>.assembled.webp, shots/<id>.exploded.card.webp and shots/manifest.json); every tabled file
   exists; no file anywhere under web/ is one of the deny-list's vendor models (Robotiq 2F-85 and 3F, the video's
   split of the xArm gripper, the MakerMods body), and no id, title or file name names them; web/library/ stays within
-  its 29.2 MB budget (since the Unitree Dex3-1 came back on 2026-11-18; 27.6 MB from the Allegro Hand's and its removal
+  its 31.1 MB budget (since each sensor's simulation config states every taxel, 2026-11-28; 29.2 MB from the Unitree
+  Dex3-1's return on 2026-11-18, 27.6 MB from the Allegro Hand's and its removal
   on 2026-11-17, 29.5 MB at the merge of that day, 21.5 MB with the three hands' line, 17 MB until it, 12 MB until the
   UMI finger's shapes of 2026-11-16), its pictures within theirs (8.9 MB, the grid's first screen about 1 MB).
 - The showcase (the project owner's decision of 2026-11-12: the hand-designed FlexiTac sensor on UFACTORY's xArm
@@ -66,7 +67,7 @@
   generator's (the title block and the community links byte for byte, the mode switch as two links to gen.html); the
   header's Library link on both pages (gen.html: the same tab since 2026-11-15; index.html: the current page), at ./, its style in dated blocks beside the header's rules; never "CAD"; no IntersectionObserver, scroll timeline,
   smooth scrolling, window scroll listener or absolute URL in the script, no transition, animation, fixed or sticky box
-  in the style sheet, the action blue only on Open in Gen by Surface, a sensor's picture 3:1 below 900 px (the
+  in the style sheet, the action blue only on a sensor's Gerber ZIPs, a sensor's picture 3:1 below 900 px (the
   user's decision of 2026-11-05: Open in a phone's first screen) and 16:10 elsewhere; node --check when node is there.
 - main.js's gen.html?part=<id> (./?part=<id> until 2026-11-16): DEFAULT_PART and runFit's shipped test as they were, the index and the parameter read, the
   sensor built from its fit's own request, the user's own file and Remove model leaving it, the file note's prefix.
@@ -143,8 +144,11 @@ except ImportError:  # run as a package
 # lines' own shares, 0.5 to 2.4 MB each, the LEAP Hand's the largest, are in their docs/LIBRARY_VIEW.md sections):
 # 28.60 MB, 3 % to spare (29.5 MB).  Lowered on 2026-11-17 when the Allegro Hand and the Unitree Dex3-1 were removed
 # (the user's word): 26.72 MB, 3 % to spare (27.6 MB).  Raised on 2026-11-18 when the Unitree Dex3-1 came back (the
-# user's word; its mesh, four fits, art, scene and bodies, 1.59 MB): 28.31 MB, 3 % to spare.
-BUDGET_BYTES = 29_200_000
+# user's word; its mesh, four fits, art, scene and bodies, 1.59 MB): 28.31 MB, 3 % to spare (29.2 MB).  Raised on
+# 2026-11-28 when each sensor's simulation config became rss-flexitac-sensor/v2 (the user's request: every taxel's
+# centre and normal, row by column, where v1 held a flat grid's origin and steps; sim/, 102 files, from 0.37 to
+# 1.85 MB): 30.16 MB, 3 % to spare.
+BUDGET_BYTES = 31_100_000
 # BSD-2-Clause since 2026-11-16: MuJoCo Menagerie's robotiq_2f85 (ROS-Industrial).
 SPDX = {"Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "CERN-OHL-W-2.0"}  # CERN-OHL-W-2.0: the YUBI Gripper (2026-11-17)
 # Vendor models that may not be redistributed (the video's recipes: user-provided, shown for illustration).
@@ -3849,7 +3853,7 @@ class ShowcasePageTests(LibraryTestCase):
         self.assertEqual(document["tutorial"]["label"], "FlexiTac fabrication guide")
         guide = re.search(r'<dt>Ordering and fabrication</dt><dd><a href="([^"]+)"', (WEB / "gen.html").read_text(encoding="utf-8")).group(1)
         self.assertEqual((document["tutorial"]["href"], guide), (guide, "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/"
-                                                                "edit?tab=t.0#heading=h.kk7d14qme9db"))
+                                                                "edit?tab=t.0#heading=h.y5u4vau5vfcv"))
         # The sources: UFACTORY's 3D model by the owner's decision, the FlexiTac V2 design and its licence, each with
         # its notice, a file of the site.
         self.assertEqual([item["notice"] for item in document["sources"]], ["../vendor/ufactory-g1/NOTICE.md", "../vendor/flexitac-v2/NOTICE.md"])
@@ -4555,6 +4559,25 @@ class RequestTests(LibraryTestCase):
                     self.assertTrue(low <= number <= high, (key, value))
                     self.assertEqual((number - low) % step, 0, (key, value))
                     self.assertTrue(library_write.valid({"min": attributes["min"], "max": attributes["max"], "step": attributes["step"]}, value))
+
+    def test_the_boards_are_square_to_the_base_edge_by_default(self) -> None:
+        # The user's decision of 2026-12-15 ("parallel to the base edge by default", after the ARX X5 sample's lattice came
+        # turned 30 degrees while the Library's own ARX X5 lay square): Board rotation's default is None, the page's as
+        # the engine's, Auto (up to 30 degrees for more taxels) the other choice; so every sensor of the Library is
+        # fitted with rotation none and none of them is turned.
+        from surface import fit
+
+        html = (WEB / "gen.html").read_text(encoding="utf-8")
+        found = library_write.controls(html)["rotation"]
+        self.assertEqual((found["default"], found["choices"], found["disabled"]), ("none", ["none", "auto"], False))
+        self.assertIn('<option value="none">None (square)</option><option value="auto">Auto (up to \u00b130\u00b0)</option>', html)
+        self.assertEqual(library_write.page_options(html)["rotation"], fit.DEFAULT_OPTIONS["rotation"])
+        for identifier in self.fits:
+            document = json.loads(self.fits[identifier].decode("utf-8"))
+            with self.subTest(variant=identifier):
+                self.assertEqual(document["request"]["options"]["rotation"], "none")
+                self.assertEqual({item["angle_deg"] for item in document["reply"]["bases"]}, {0.0})
+                self.assertEqual(document["reply"]["proposals"][0]["placement"]["base_angle_deg"], 0.0)
 
     def test_the_writer_reads_the_controls_as_the_browser_does(self) -> None:
         found = library_write.controls((WEB / "gen.html").read_text(encoding="utf-8"))
@@ -5477,6 +5500,22 @@ class PageTests(unittest.TestCase):
         self.assertIn('history.scrollRestoration = "manual";', source)
         self.assertIn('"use strict";', source)
 
+    def test_a_downloaded_gerber_shows_a_tick(self) -> None:
+        # The review of 2026-12-14 (7.4): after a Gerber download the page did not change; now a tick before the label,
+        # under app.py once the export is saved, on the static site at the link's click.
+        self.assertIn('      button.classList.add("is-done");\n', _inner(self.script, "exportZip"))
+        self.assertIn('link.addEventListener("click", () => link.classList.add("is-done"));', _inner(self.script, "renderDownloads"))
+        self.assertIn('.lib .lib-pill.is-done::before { content:"\\2713"; margin-right:6px; }', self.style)
+
+    def test_the_drag_hint_waits_still_and_grey_while_the_view_loads(self) -> None:
+        # The review of 2026-12-14 (7.4 point 8): while the 3D view loads (is-loading, set by draw() and taken off when it
+        # is drawn or fails) its drag hint stands over the picture, still (no animation: only is-live sways it) and grey,
+        # never once the visitor has used the view.
+        draw = _inner(self.script, "draw")
+        self.assertIn('stage.classList.add("is-loading");', draw)
+        self.assertEqual(draw.count('stage.classList.remove("is-loading");'), 2)
+        self.assertIn(".lib-stage.is-loading .lib-live:not(.is-used) .lib-drag { visibility:visible; opacity:.45; }", self.style)
+
     def test_its_style_sheet_moves_nothing_and_blue_fills_only_open(self) -> None:
         # Nothing moves on its own, with one exception, the user's request of 2026-11-15 ("箭头能不能做成像schetchfab一样的
         # 动画"): the 3D view's drag hint (.lib-drag) sways (its one @keyframes, on the drawn view only) and fades in and
@@ -5501,18 +5540,20 @@ class PageTests(unittest.TestCase):
             (".lib-stage.is-live .lib-drag", "animation", "lib-drag-sway 5s ease-in-out infinite"),
             (".lib-stage.is-live .lib-drag.is-gone", "animation", "none"),
             (".lib-tap", "transition", "opacity .2s ease"),
-            (".lib-tap.is-used", "transition", "opacity .4s ease .3s"),
-            (".lib-tap.is-used .lib-drag-crease", "animation", "none"),
-            (".lib-tap.is-used .lib-drag-hand", "animation", "none"),
-            (".lib-tap.is-used .lib-tap-ring", "animation", "none"),
             (".lib-touch.is-drawn .lib-tap .lib-drag-crease", "animation", "lib-tap-press 2.4s ease-in-out infinite"),
             (".lib-touch.is-drawn .lib-tap .lib-drag-hand", "animation", "lib-tap-press 2.4s ease-in-out infinite"),
-            (".lib-touch.is-drawn .lib-tap-ring", "animation", "lib-tap-ring 2.4s ease-out infinite")])
+            (".lib-touch.is-drawn .lib-tap-ring", "animation", "lib-tap-ring 2.4s ease-out infinite"),
+            # The press's fade and stop outrank the drawn panel's opacity and animation (the review of 2026-12-14, 3.5:
+            # ".lib-tap.is-used" lost to ".lib-touch.is-drawn .lib-tap", the hint stayed and the hand kept pressing).
+            (".lib-touch.is-drawn .lib-tap.is-used", "transition", "opacity .4s ease .3s"),
+            (".lib-touch.is-drawn .lib-tap.is-used .lib-drag-crease", "animation", "none"),
+            (".lib-touch.is-drawn .lib-tap.is-used .lib-drag-hand", "animation", "none"),
+            (".lib-touch.is-drawn .lib-tap.is-used .lib-tap-ring", "animation", "none")])
         self.assertEqual(sorted((selector, name, value) for selector, name, value, conditions in moving if conditions == reduced), [
             (".lib-drag", "transition", "none"), (".lib-live.is-used .lib-drag", "transition", "none"), (".lib-stage.is-live .lib-drag", "animation", "none"),
-            (".lib-tap", "transition", "none"), (".lib-tap.is-used", "transition", "none"),
+            (".lib-tap", "transition", "none"),
             (".lib-touch.is-drawn .lib-tap .lib-drag-crease", "animation", "none"), (".lib-touch.is-drawn .lib-tap .lib-drag-hand", "animation", "none"),
-            (".lib-touch.is-drawn .lib-tap-ring", "animation", "none")])
+            (".lib-touch.is-drawn .lib-tap-ring", "animation", "none"), (".lib-touch.is-drawn .lib-tap.is-used", "transition", "none")])
         # The sway as Sketchfab's: side to side and back, 30 px at most (in proportion to the hint, the view's: library.css).
         self.assertIn("@keyframes lib-drag-sway { 0%, 100% { transform:translateX(calc(-1 * var(--lib-sway))); } 50% { transform:translateX(var(--lib-sway)); } }",
                       self.style)
@@ -5523,10 +5564,13 @@ class PageTests(unittest.TestCase):
                 for url in re.findall(r"url\(\s*[\"']?([^\"')]*)", value):
                     self.assertTrue(url.startswith("data:"), url)
                 if "var(--accent" in value:
-                    # Since the user's decision of 2026-11-16 the showcase's Design your own too (both lead to Gen by Surface).
-                    self.assertTrue(re.search(r"\.lib-open\b", subject(selector)) or re.match(r"\.lib \.lib-showcase \.lib-design(:hover|:active)?$", selector),
-                                    f"the action blue only on Open in Gen by Surface and Design your own: {selector}")
-        self.assertTrue([selector for selector, name, value, _ in declarations if "var(--accent)" in value and ".lib-open" in selector])
+                    # Since the user's decision of 2026-11-16 the showcase's Design your own too (it leads to Gen by
+                    # Surface); since the review of 2026-12-14 (7.4, D3) a sensor's two Gerber ZIPs (.lib-primary), Open grey.
+                    self.assertTrue(re.match(r"\.lib \.lib-primary \.lib-pill(:hover:not\(:disabled\)|:active:not\(:disabled\))?$", selector)
+                                    or re.match(r"\.lib \.lib-showcase \.lib-design(:hover|:active)?$", selector),
+                                    f"the action blue only on a sensor's Gerber ZIPs and Design your own: {selector}")
+        self.assertTrue([selector for selector, name, value, _ in declarations if "var(--accent)" in value and ".lib-primary .lib-pill" in selector])
+        self.assertFalse([selector for selector, name, value, _ in declarations if "accent" in value and ".lib-open" in selector], "Open in Gen by Surface grey")
         self.assertTrue([selector for selector, name, value, _ in declarations if "var(--accent)" in value and ".lib-design" in selector])
         self.assertEqual(self.style.count("@keyframes"), 3)
         # Nothing scrolls sideways since the review of 2026-11-16 (the UMI shelf a grid, as the grippers').
@@ -5624,6 +5668,13 @@ class PageTests(unittest.TestCase):
                   if selector.startswith(".lib-view") and not rule.conditions}
         self.assertEqual(styled[".lib-view legend"].get("clip"), "rect(0 0 0 0)")
         self.assertEqual(styled[".lib-view input:checked + span"].get("background"), "var(--thumb)")
+        # The chosen segment's label one weight bolder (the UI review of 2026-12-14: the thumb alone is 1.15:1 on the track).
+        self.assertEqual((styled[".lib-view span"].get("font-weight"), styled[".lib-view input:checked + span"].get("font-weight")), ("600", "700"))
+        pitch = {selector: {name: value for name, value, _ in rule.declarations} for rule in rules for selector in rule.selectors
+                 if selector.startswith(".lib-seg ") and not rule.conditions}
+        self.assertEqual((pitch[".lib-seg span"].get("font-weight"), pitch[".lib-seg input:checked + span"].get("font-weight")), ("600", "700"))
+        # Its tracks 36 px (Pitch: 2 + 6 + 20 + 6 + 2) and 28 px (the picture's view, as the generator's figure switches).
+        self.assertEqual((pitch[".lib-seg span"].get("padding"), styled[".lib-view span"].get("padding")), ("6px 8px", "3px 14px"))
         self.assertEqual(styled[".lib-view .lib-seg-track"].get("background"), "var(--fill)")
         roomy = sorted(selector for rule in rules if rule.conditions == ("@media (max-width:899px)",) for selector in rule.selectors
                        if ".lib-view" in selector)
@@ -5769,7 +5820,13 @@ class PageTests(unittest.TestCase):
         self.assertIn("const isShelved = part => SHELVED.includes(part) || familiesOf(part).length > 0;", script)
         self.assertIn("const carded = () => state.index.order.filter(part => !isShelved(part));", script)
         card = _inner(script, "gripperCard")
-        self.assertIn('const lines = [pitchRange(part), "Pick your pitch"];', card)
+        # Its lines since the UI review of 2026-12-14 (7.2): its maker, then 'Pick your pitch · 1–3 mm', the range unbroken.
+        self.assertIn('const lines = [shelved ? capital(part.finger) : makerOf(part), `Pick your pitch · ${span(pitches).replace("\\u00a0", " ")}`];', card)
+        self.assertIn('pickLine("Pick your pitch", pitches)));', card)
+        self.assertIn('const SHORT_MAKERS = {"Carnegie Mellon University": "CMU", "Toyota Motor Corporation": "Toyota"};', script)
+        self.assertIn('const maker = part.maker.replace(/ \\([^)]*\\)/g, "");', script)
+        self.assertIn('return low === high ? `${low}\\u00a0mm` : `${low}–${high}\\u00a0mm`;', script)
+        self.assertIn(".lib-card-range { white-space:nowrap; }", self.style)
         self.assertIn('id: shelved ? null : `gripper-${partId}`, href: `#${part.default}`', card)
         self.assertIn('heading("grippers", "Grippers.", `${word(parts.length)}${each}.`)', _inner(script, "grippers"))
         # Each gripper's card made with its part alone (map()'s index as gripperCard's ``shelved`` had dropped every id
@@ -5777,6 +5834,15 @@ class PageTests(unittest.TestCase):
         self.assertIn('el("div", {className: "lib-cards"}, parts.map(part => gripperCard(part))));', _inner(script, "grippers"))
         grid = _inner(script, "renderGrid")
         self.assertLess(grid.index("grippers(parts)"), grid.index("...shelvedParts().map("), "the grippers' section first, the UMI shelf after it")
+        # The last shelf (the UI review of 2026-12-14, 7.3): the two other ways, after the UMI shelf; its drawings CSS.
+        self.assertIn("...shelvedParts().map(part => shelf(part, familiesOf(part))), ownShelf());", grid)
+        own = _inner(script, "ownShelf")
+        self.assertIn('heading("own", "Your own.", "Any gripper, or a flat pad.")', own)
+        self.assertIn('way("gripper", "gen.html", "Your gripper", "Load its STL, click the face, generate", "Gen by Surface"),', own)
+        self.assertIn('way("pad", "gen.html#rect", "A flat pad", "Type rows, columns and pitch", "Rectangular")));', own)
+        self.assertIn('.lib-own-go::after { content:"\\00a0\\203A"; content:"\\00a0\\203A" / ""; }', self.style)
+        self.assertIn(".lib-own-gripper .lib-own-pic { background-image:url(\"data:image/svg+xml,", self.style)
+        self.assertIn(".lib-own-pad .lib-own-pic { background-image:url(\"data:image/svg+xml,", self.style)
         for word in ("lib-tile", "libTiles", "index.start"):
             self.assertNotIn(word, script, word)
         # Its back links (since 2026-11-15 the window's X, which closes to the same place): the UMI finger's pages (its
@@ -5842,13 +5908,19 @@ class PageTests(unittest.TestCase):
         self.assertIn('const keep = text => String(text).replace(/\\b(\\w+) finger shapes\\b/g, "$1\\u00a0finger\\u00a0shapes")', script)
         # A shape's page titled by its card (every tip's part is 'UMI Fin-Ray Gripper, tapered tip'), and opened in the
         # view its card shows (Exploded, as a gripper's page: showDetail()).
-        self.assertIn("const title = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;", _inner(script, "renderDetail"))
+        self.assertIn("const named = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;", _inner(script, "renderDetail"))
+        # Since the review of 2026-12-14 (7.4) the title names the variant: its pitch, or a tip's shape (a card of more
+        # than one) and width; and under the Gerber pair the files' common start, the build id.
+        self.assertIn('picked.tip_mm ? `${picked.tip_mm.label} mm` : null] : [`${variant.pitch_mm} mm`])].filter(Boolean).join(", ");', _inner(script, "renderDetail"))
+        self.assertIn('el("p", {className: "lib-files"}, "Files start with ", el("code", {}, variant.build_id)),', _inner(script, "renderDetail"))
         self.assertIn('el("h2", {className: "lib-detail-title", id: "libDetailTitle", tabindex: "-1"}, whole(title)),', _inner(script, "renderDetail"))
         card = _inner(script, "gripperCard")
         self.assertIn("const name = shelved ? part.card || part.title : part.title;", card)
         shape = _inner(script, "shapeCard")
         self.assertIn('return el("a", {className: "lib-card", href: `#${shape.default}`, "data-variant": shape.default, "data-family": familyId, "data-card": shape.key,', shape)
-        self.assertIn('el("span", {className: "lib-card-name"}, shape.title),\n        shape.lines.map(line => el("span", {className: "lib-card-line"}, keep(line)))', shape)
+        # Its lines since the UI review of 2026-12-14 (7.2): its taper's length, then 'Pick your tip width · 5.8–21.8 mm'.
+        self.assertIn('const what = shape.h_mm ? `${shape.h_mm} mm taper` : shape.lines[0];', shape)
+        self.assertIn('el("span", {className: "lib-card-name"}, shape.title),\n        el("span", {className: "lib-card-line"}, keep(what)), last));', shape)
         # The shelf's cards in the Exploded view as the grippers' (the user's request of 2026-11-16: "你做成和这个finger一样
         # 的空间角度，而且可以做成exploded"; Assembled from the lead's review that day, SHELF_VIEW, until then).
         self.assertNotIn("SHELF_VIEW", script)
@@ -5960,26 +6032,33 @@ class PageTests(unittest.TestCase):
                 if "showcase" in selector:
                     styled.setdefault((selector, rule.conditions), {}).update({name: value for name, value, _ in rule.declarations})
         self.assertEqual(styled[(".lib .lib-showcase", ())].get("flex-direction"), "row")
-        self.assertEqual(styled[(".lib .lib-showcase", ("@media (max-width:734px)",))].get("flex-direction"), "column")
+        self.assertNotIn("flex-direction", styled[(".lib .lib-showcase", ("@media (max-width:734px)",))])  # beside, on a phone too (UI review 7.1)
         # The picture first, on the left, in every width (2026-11-15: "picture put to the left, and the words just next to
         # the picture"; on the right before), the words close beside it.
         self.assertEqual(re.findall(r'el\("\w+", \{className: "(lib-showcase-pic|lib-card-text)"', card), ["lib-showcase-pic", "lib-card-text"])
         self.assertNotIn("order", styled[(".lib-showcase-pic", ())])
         self.assertNotIn("order", styled[(".lib-showcase-pic", ("@media (max-width:734px)",))])
-        self.assertEqual(styled[(".lib-showcase .lib-card-text", ())].get("padding"), "24px clamp(24px,3vw,40px)")
-        # Smaller since 2026-11-15 ("xarm can be smaller"): a fifth of the row within 220 to 300 px, 60 % of a phone's card.
+        self.assertEqual(styled[(".lib-showcase .lib-card-text", ())].get("padding"), "14px 34px 14px 28px")
+        # Smaller since 2026-11-15 ("xarm can be smaller"), a banner since the UI review of 2026-12-14 (7.1): its picture
+        # 150 px wide, 104 px on a phone, its pills at the card's right end from 1100 px, its title 32 px.
         self.assertEqual((styled[(".lib-showcase-pic", ())].get("width"), styled[(".lib-showcase-pic", ("@media (max-width:734px)",))].get("width")),
-                         ("clamp(220px, 20%, 300px)", "60%"))
+                         ("150px", "104px"))
+        self.assertEqual(styled[(".lib-showcase .lib-card-text", ())].get("grid-template-areas"), '"badge pills" "title pills" "line pills"')
+        self.assertEqual(styled[(".lib-showcase-title", ())].get("font-size"), "32px")
         self.assertEqual(styled[(".lib-shot-showcase", ())].get("aspect-ratio"), "4 / 5")
         # Details its own size in every width (a sensor's page's pills fill the column below 900 px).
         self.assertEqual(styled[(".lib .lib-showcase .lib-pill", ())], {"align-self": "flex-start", "width": "auto"})
         self.assertEqual(styled[(".lib-detail-body.lib-detail-showcase", ("@media (min-width:900px)",))], {"grid-template-columns": "minmax(0,5fr) minmax(0,7fr)"})
         self.assertEqual(styled[(".lib-detail-showcase .lib-frame", ("@media (max-width:899px)",))].get("max-width"), "440px")
+        # In dark its ground is a stage of its own, the light spot behind its picture on the left (the UI review of
+        # 2026-12-14, 8.1; a gripper's card has it in its middle): that background only.
+        dark_ground = ':where(:root[data-theme="dark"]) .lib .lib-showcase'
+        self.assertEqual(styled[(dark_ground, ())], {"background": "radial-gradient(60% 120% at 10% 45%, #4b4b51 0%, #2a2a2e 45%, #1c1c1e 100%) #2b2b2f"})
         for (selector, _), declarations in styled.items():
             if ".lib-design" in selector:
                 continue  # Design your own's action blue (2026-11-16: DesignYourOwnTests), not the card's
             with self.subTest(selector=selector):
-                self.assertFalse({"background", "background-color", "box-shadow", "border", "transition", "animation"} & set(declarations))
+                self.assertFalse({"background", "background-color", "box-shadow", "border", "transition", "animation"} & set(declarations) - ({"background"} if selector == dark_ground else set()))
         # The committed document: its id an address of its own (the name rule: lower case, digits, hyphens; no part's,
         # variant's, family's or place's), its pictures the contract's sizes.
         document = _json(LIBRARY / "showcase.json")
@@ -6097,7 +6176,10 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("libBar", script)
         self.assertEqual(styled[(".lib-window::backdrop", ())], {"background": "rgba(0,0,0,.45)"})
         sheet = ("@media (max-width:734px), (max-height:500px)",)
-        self.assertEqual(styled[(".lib-window", sheet)], {"width": "100vw", "height": "100%", "max-height": "none", "margin": "0", "border-radius": "0", "box-shadow": "none"})
+        self.assertEqual(styled[(".lib-window", sheet)], {"width": "100vw", "height": "100%", "max-height": "none", "margin": "0", "padding-top": "60px",
+                                                          "border-radius": "0", "box-shadow": "none"})
+        # There the X has a bar of its own (the review of 2026-12-14, section 9): the page starts under it, a hairline between.
+        self.assertEqual(styled[(".lib-window-body", sheet)], {"padding": "16px var(--lib-gutter) 32px", "border-top": "1px solid var(--separator)"})
         self.assertEqual(styled[(':where(:root[data-theme="dark"]) .lib-window', sheet)], {"box-shadow": "none"}, "no hairline framing the screen")
         self.assertLess(self.style.index(':where(:root[data-theme="dark"]) .lib-window { box-shadow:inset'),
                         self.style.index('@media (max-width:734px), (max-height:500px) { :where(:root[data-theme="dark"]) .lib-window { box-shadow:none; } }'),
@@ -6392,10 +6474,14 @@ class FirstPageTests(unittest.TestCase):
         scripts = "\n".join((WEB / name).read_text(encoding="utf-8") for name in ("app.js", "backend.js", "cad/main.js"))
         read = set(re.findall(r'URLSearchParams\(location\.search\)\.(?:get|has)\("(\w+)"\)', scripts))
         read |= {key for pairs in re.findall(r'\[((?:"\w+", )*"\w+")\]\.includes\(pair\.split\("="\)\[0\]\)', scripts) for key in re.findall(r'"(\w+)"', pairs)}
+        # The design in the address (the UI review of 2026-12-14, 4.6): face, edge and set, read once as the page opens.
+        read |= set(re.findall(r'"(\w+)"', re.search(r"const SAVED_KEYS = \[([^\]]*)\];", scripts).group(1)))
         self.assertEqual(sorted(read - {"probe"}), sorted(keys))
         self.assertIn('location.hash === "#rect"', scripts)
         anchors = {"#" + target for target in re.findall(r'el\("a", \{href: "#(\w+)"', scripts)}
-        anchors |= {f"#drc-{board}" for board in ("row", "column")} if 'href: `#drc-${board[1]}`' in scripts and "/^boards\\.(row|column)\\b/" in scripts else set()
+        # The design checks' tables: linked from a failed build's issues until 2026-12-14, buttons since (the UI review,
+        # 3.3); their ids and their old addresses (#drc-row, #drc-column) stay.
+        anchors |= {f"#drc-{board}" for board in ("row", "column")} if '"data-drc": board[1]' in scripts and 'id: `drc-${key}`' in scripts and "/^boards\\.(row|column)\\b/" in scripts else set()
         self.assertEqual(sorted(hashes), sorted({"#rect", "#cad"} | anchors))
         self.assertIn("`#cad` still names CAD mode", (ROOT / "docs" / "CAD_MODE.md").read_text(encoding="utf-8"))
 
@@ -6498,7 +6584,7 @@ class DesignYourOwnTests(unittest.TestCase):
         # Beside Details where they fit, else wrapped under it, each its own width: the showcase's pills a row that wraps
         # at every width (not the column of a sensor's page below 900 px).
         self.assertIn(".lib-pills { display:flex; flex-wrap:wrap; gap:10px; }", self.style)
-        self.assertIn(".lib-showcase .lib-pills { flex-direction:row; margin-top:8px; }", self.style)
+        self.assertIn(".lib-showcase .lib-pills { grid-area:pills; flex-direction:row; margin-top:0; }", self.style)
         self.assertIn(".lib .lib-showcase .lib-pill { align-self:flex-start; width:auto; }", self.style)
 
 
@@ -6600,7 +6686,7 @@ class SiteBuildTests(unittest.TestCase):
         # counts; library.html, the forwarding page, the tags alone (no header, no counts, even when the build has them).
         self.assertEqual(build_static_site.PAGES, ("index.html", "gen.html", "library.html"))
         self.assertEqual(build_static_site.FORWARD, "library.html")
-        for name, title in (("index.html", "Library · FlexiTac-Gen"), ("gen.html", "FlexiTac-Gen"), ("library.html", "Library · FlexiTac-Gen")):
+        for name, title in (("index.html", "Library · FlexiTac-Gen"), ("gen.html", "Gen by Surface · FlexiTac-Gen"), ("library.html", "Library · FlexiTac-Gen")):
             with self.subTest(page=name):
                 built = build_static_site.page(name=name)
                 head = built.split("</head>", 1)[0]

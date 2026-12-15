@@ -2650,8 +2650,8 @@ LIBRARY_GRID = (
     m("S/library-grid-history", "2026-11-06 grid", "Back and Forward not told from a link (the history entries unmarked)",
       (LIBRARY_JS, "const traversed = mark?.library === true;", "const traversed = false;"), killers=("test_library.",)),
     m("S/library-grid-umi-first", "2026-11-06 grid", "the UMI finger's shelf before the grippers' section again",
-      (LIBRARY_JS, "      ...(parts.length ? [grippers(parts)] : []),\n      ...shelvedParts().map(part => shelf(part, familiesOf(part))));\n",
-       "      ...shelvedParts().map(part => shelf(part, familiesOf(part))),\n      ...(parts.length ? [grippers(parts)] : []));\n"),
+      (LIBRARY_JS, "      ...(parts.length ? [grippers(parts)] : []),\n      ...shelvedParts().map(part => shelf(part, familiesOf(part))), ownShelf());\n",
+       "      ...shelvedParts().map(part => shelf(part, familiesOf(part))),\n      ...(parts.length ? [grippers(parts)] : []), ownShelf());\n"),
       killers=("test_library.",)),
 )
 MUTANTS += LIBRARY_GRID
@@ -2659,7 +2659,7 @@ MUTANTS += LIBRARY_GRID
 # nosniff, not the host's mimetypes' guess; test_library's RouteTests kills it.
 LIBRARY_SERVED = (
     m("S/library-picture-type", "2026-11-05 pictures", "app.py: the Library's pictures sent as the host's mimetypes guesses (application/octet-stream under nosniff here)",
-      (APP, '                ".webp": "image/webp"}\n', "                }\n"), killers=("test_library.",)),
+      (APP, '                ".webp": "image/webp", ".svg": "image/svg+xml"}\n', '                ".svg": "image/svg+xml"}\n'), killers=("test_library.",)),
 )
 MUTANTS += LIBRARY_SERVED
 # The Library's set of pictures (2026-11-05, shot once on the integration with the approved look): every sensor
@@ -2921,8 +2921,8 @@ MUTANTS += TAB_REVEAL
 # on a scratch copy, sample_checks' sample_ok seeing it in the browser.
 NO_AUTO = (
     m("M/web-sample-built-at-once", "2026-11-06 samples", "main.js: a sample dropped or pressed has a face selected and its sensor generated at once again",
-      (CAD_MAIN, "    sampleAddress(id);\n    libraryNote();\n  } catch (error) {",
-       "    sampleAddress(id);\n    libraryNote();\n    const face = cad.inspect.candidates?.flat?.[0];\n"
+      (CAD_MAIN, "    sampleAddress(id);\n    libraryNote();\n    faceSample();\n  } catch (error) {",
+       "    sampleAddress(id);\n    libraryNote();\n    faceSample();\n    const face = cad.inspect.candidates?.flat?.[0];\n"
        "    if (face) { await autoSelect(face.seed_facet, face.preset || \"flat\"); await oneStep(); }\n  } catch (error) {"),
       killers=("test_samples.",)),
     m("M/web-file-largest-face", "2026-11-06 samples", "main.js: the user's own file has its largest flat face selected as it loads again (quick mode)",
@@ -3220,7 +3220,7 @@ LIBRARY_WINDOW = (
       (LIBRARY_JS, 'ROOT.style.setProperty("--lib-bar", `${Math.max(0, window.innerWidth - ROOT.clientWidth)}px`);', 'ROOT.style.setProperty("--lib-bar", "17px");'),
       killers=("test_library.",)),
     m("S/library-window-no-sheet", "2026-11-15 window", "library.css: on a phone the window a card within the gutters, not a sheet filling the screen",
-      ("web/library.css", "@media (max-width:734px), (max-height:500px) { .lib-window { width:100vw; height:100%; max-height:none; margin:0; border-radius:0; box-shadow:none; }\n",
+      ("web/library.css", "@media (max-width:734px), (max-height:500px) { .lib-window { width:100vw; height:100%; max-height:none; margin:0; padding-top:60px; border-radius:0; box-shadow:none; }\n",
        "@media (max-width:734px), (max-height:500px) {\n"), killers=("test_library.",)),
     # The review of 2026-11-15.
     m("S/library-window-close-pushes", "2026-11-15 window review", "library.js: closing a window opened from the grid pushes the grid's place as a new entry "
@@ -3362,7 +3362,7 @@ FIRST_PAGE = (
     m("M/first-page-rect-stays", "2026-11-16 first page", "forward.js: ./#rect (Rectangular's address of before) no longer a generator's (the Library's note: no sensor named rect)",
       (FORWARD_JS, '  const GEN_HASHES = ["#rect", "#cad",', '  const GEN_HASHES = ["#cad",'), killers=("test_library.",)),
     m("M/first-page-part-stays", "2026-11-16 first page", "forward.js: ./?part=<id> (a Library sensor in Gen by Surface, of before) no longer a generator's (the Library opens)",
-      (FORWARD_JS, '  const GEN_KEYS = ["part", "sample", "debug"];', '  const GEN_KEYS = ["sample", "debug"];'), killers=("test_library.",)),
+      (FORWARD_JS, '  const GEN_KEYS = ["part", "sample", "debug", "face", "edge", "set", "lang"];', '  const GEN_KEYS = ["sample", "debug", "face", "edge", "set", "lang"];'), killers=("test_library.",)),
     m("M/first-page-assign", "2026-11-16 first page", "forward.js: location.assign in place of replace (the old address an entry of its own: Back forwards again)",
       (FORWARD_JS, "    location.replace(target + location.search + location.hash);", "    location.assign(target + location.search + location.hash);"), killers=("test_library.",)),
     m("M/first-page-query-dropped", "2026-11-16 first page", "forward.js: the query dropped (./?part=<id>#rect to gen.html#rect: the default part, not the sensor)",
@@ -3516,8 +3516,8 @@ UMI_SHAPES_REVIEW = (
        "const keep = text => String(text).replace("), killers=("test_library.",)),
     m("S/umi-shapes-page-untitled", "2026-11-16 UMI shapes review", "library.js: a shape's page titled 'UMI Fin-Ray Gripper, tapered tip' (every tip's part "
       "title), not by its card",
-      (LIBRARY_JS, "    const title = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;\n",
-       "    const title = part.title;\n"), killers=("test_library.",)),
+      (LIBRARY_JS, "    const named = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;\n",
+       "    const named = part.title;\n"), killers=("test_library.",)),
     m("S/umi-shapes-tips-swapped", "2026-11-16 UMI shapes review", "parts.json: the 9.8 mm concave and convex arc tips' meshes swapped, each record its file's "
       "hash (the hashes alone had passed it; test_each_tip_is_cut_by_its_profile measures each outline)",
       (PARTS_JSON, '    "file": "meshes/umi-concave-tip9.8.stl",\n    "name": "umi-concave-tip9.8.stl",\n'
@@ -4515,7 +4515,7 @@ BOARDS = (
       ("tools/build_static_site.py", "    problems = flexitac_downloads.check(vendor=static / \"vendor\")\n", "    problems = []\n"),
       killers=("test_flexitac_downloads.",)),
     m("B/gen-guide-other", "2026-11-17 reading boards", "gen.html: step 3's Ordering and fabrication linking another address than the guide's",
-      ("web/gen.html", '<div><dt>Ordering and fabrication</dt><dd><a href="https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db"',
+      ("web/gen.html", '<div><dt>Ordering and fabrication</dt><dd><a href="https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv"',
        '<div><dt>Ordering and fabrication</dt><dd><a href="https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/"'),
       killers=("test_flexitac_downloads.",)),
     # The review of 2026-11-17: Gen's board follows the tails a Reader or connector pins sized; the board's dot never
@@ -4531,8 +4531,8 @@ BOARDS = (
     m("B/board-pins-other", "2026-11-17 reading boards review", "boards.js: the 32 x 16 board's connectors 16 and 16 pins (its BOM's FPC2 has 32)",
       (BOARDS_JS, "bytes: 50257, pins: Object.freeze([16, 32])}", "bytes: 50257, pins: Object.freeze([16, 16])}"), killers=("test_flexitac_downloads.",)),
     m("B/gen-pins-unread", "2026-11-17 reading boards review", "app.js: step 3's board from the rows and columns alone (the connector pins a Reader set "
-      "unread)", ("web/app.js", 'boards.tailsBoard(number("rows"), number("columns"), number("rowPins"), number("columnPins"))',
-                  'boards.tailsBoard(number("rows"), number("columns"))'), killers=("test_flexitac_downloads.",)),
+      "unread)", ("web/app.js", 'boards.tailsBoard(lines(tails[0]), lines(tails[1]), pins(tails[0]), pins(tails[1]))',
+                  'boards.tailsBoard(lines(tails[0]), lines(tails[1]))'), killers=("test_flexitac_downloads.",)),
     m("B/board-dot-starts", "2026-11-17 reading boards review", "library.js: the reading board's dot free to start a line (a plain space before it)",
       (LIBRARY_JS, '[el("span", {}, board.label), "\\u00a0· ",', '[el("span", {}, board.label), " · ",'), killers=("test_flexitac_downloads.",)),
     m("B/gen-dot-starts", "2026-11-17 reading boards review", "app.js: step 3's reading board's dot free to start a line",
@@ -4541,9 +4541,9 @@ BOARDS = (
     m("B/board-zip-unnamed", "2026-11-17 reading boards review", "library.js: the reading board's ZIP link named 'ZIP, 50 kB' alone to a screen reader",
       (LIBRARY_JS, ', "aria-label": `Reading board ${board.label}, ${size}`}, size)', "}, size)"), killers=("test_flexitac_downloads.",)),
     m("B/notes-guide-twice", "2026-11-17 reading boards review", "gen.html: the Ordering notes link the guide again under the row that links it",
-      ("web/gen.html", "            <summary>Ordering notes</summary>\n",
-       '            <summary>Ordering notes</summary>\n            <p class="order-guide">Step by step: the <a href="https://docs.google.com/document/d/'
-       '1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db" target="_blank" rel="noopener noreferrer">FlexiTac fabrication '
+      ("web/gen.html", "            <summary>Why these settings</summary>\n",
+       '            <summary>Why these settings</summary>\n            <p class="order-guide">Step by step: the <a href="https://docs.google.com/document/d/'
+       '1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv" target="_blank" rel="noopener noreferrer">FlexiTac fabrication '
        'guide</a>.</p>\n'), killers=("test_flexitac_downloads.",)),
     m("B/notice-easyeda-pro", "2026-11-17 reading boards review", "flexitac-reader/NOTICE.md: both boards said to be EasyEDA Pro's (the 32 x 16 board's "
       "Gerbers are EasyEDA v6.5.51's)", ("web/vendor/flexitac-reader/NOTICE.md", "(the\n32 x 16 board's Gerbers are EasyEDA v6.5.51 exports of 2026-04-03,",
@@ -4561,7 +4561,7 @@ MUTANTS += BOARDS
 # part's row (the lead's decision).  Each killed alone by test_library on a scratch copy.
 MERGE_FINAL = (
     m("S/merge-tutorial-top", "2026-11-17 merge", "showcase.json: the pill back at the guide's top (not its ordering section, Gen's step 3's)",
-      ("web/library/showcase.json", '#heading=h.kk7d14qme9db"', '"'), killers=("test_library.",)),
+      ("web/library/showcase.json", '#heading=h.y5u4vau5vfcv"', '"'), killers=("test_library.",)),
     m("S/merge-tutorial-label", "2026-11-17 merge", "showcase.json: the pill's old label (the user's word: FlexiTac fabrication guide)",
       ("web/library/showcase.json", '"label": "FlexiTac fabrication guide"', '"label": "FlexiTac hardware tutorial (Gerbers)"'), killers=("test_library.",)),
     m("S/merge-galaxea-clockwise", "2026-11-17 merge", "parts.json: the Galaxea R1 Lite's border clockwise again (the page refuses it)",
@@ -4784,6 +4784,22 @@ CURVED = (
       (FILL, '        strict["bends"] = obstacles["field_bends"]\n', ""), killers=CURVED_TESTS),
 )
 MUTANTS += CURVED
+
+# The user's decision of 2026-12-15 ("parallel to the base edge by default"): Board rotation none by default, the page's
+# as the engine's (the ARX X5 sample's lattice had come turned 30 degrees, the Library's own ARX X5 square).
+ROTATION_DEFAULT = (
+    m("S/rotation-default-auto", "2026-12-15 rotation default", "the engine's default rotation auto again: a fit that names no rotation "
+      "turns the ARX X5's wedge 30 degrees for 522 taxels (424 square to its base edge)",
+      (FIT, '    "rotation": "none",  # none | auto (turn up to 30 degrees against the base side when that holds more)\n',
+       '    "rotation": "auto",  # none | auto (turn up to 30 degrees against the base side when that holds more)\n'),
+      killers=("test_surface_fit.", "test_library.", "test_surface_web.")),
+    m("S/rotation-page-auto", "2026-12-15 rotation default", "the page's Board rotation Auto first again: the page sends rotation auto "
+      "untouched (the Library's requests and the default part's no longer the page's)",
+      ("web/gen.html", '<option value="none">None (square)</option><option value="auto">Auto (up to \u00b130\u00b0)</option>',
+       '<option value="auto">Auto (up to \u00b130\u00b0)</option><option value="none">None (square)</option>'),
+      killers=("test_library.", "test_surface_web.")),
+)
+MUTANTS += ROTATION_DEFAULT
 
 
 # --------------------------------------------------------------------------

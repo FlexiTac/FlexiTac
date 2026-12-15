@@ -17,6 +17,24 @@ export class SurfaceRequestError extends Error {
   }
 }
 
+// The parser's words for a file that is no STL at all (web/cad/stl.js), not for an empty or too large one.
+const NOT_STL = /^Not an STL file|\(truncated\)\.$|in the ASCII STL, found|is not a number\.$/;
+
+/**
+ * What the page says for a refusal a person can act on (UI review 2026-12-14, section 10): what happened, what to do,
+ * the code last.  The server's texts stay as they are; null keeps them.  `pitch` (mm) is the fit's.
+ */
+export function plainError(error, {pitch = null} = {}) {
+  const code = error?.code;
+  const at = Number.isFinite(pitch) && pitch > 0 ? ` at ${Math.round(pitch * 100) / 100} mm` : "";
+  const text = code === "E_SURFACE_NO_FIT" ? `No sensor fits this face${at}. Click a larger face, or set a smaller pitch.`
+    : code === "E_SURFACE_NOT_DISK" ? "This selection has holes or several pieces. Undo, then click one smooth face."
+    : code === "E_CLIENT_STL" && NOT_STL.test(String(error?.message || "")) ? "This is not an STL file. Export the part as STL."
+    : code === "E_BROWSER_ENGINE" ? "The generator did not load. Reload the page."
+    : null;
+  return text && `${text} (${code})`;
+}
+
 /**
  * The framed request body as a Blob.  `mesh` is a Blob made once per file:
  * composing Blobs references their data, so a request does not copy the mesh

@@ -53,6 +53,15 @@
       // Private windows and blocked storage keep the choice for this page only.
     }
   });
+  // Skip to main content (both pages' first link, the review of 2026-12-14): the focus moved into <main> without the
+  // address's #main, which both pages read as a mode or a sensor's window.
+  document.addEventListener("click", event => {
+    const main = document.getElementById("main");
+    if (!(event.target instanceof Element) || !event.target.closest(".skip-link") || !main) return;
+    event.preventDefault();
+    main.tabIndex = -1;
+    main.focus();
+  });
   // The other page in another tab (the generator opens the Library in a new one), or this page back from the
   // back-forward cache, takes the choice made there; a key of null is the other tab clearing the storage (its
   // clear()), which leaves nothing stored: light, as the next reload would open.

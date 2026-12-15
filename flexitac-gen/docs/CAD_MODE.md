@@ -164,7 +164,9 @@ map).
 - Searched:
   - rows (1-64), columns (1-64);
   - both role mappings and both routings;
-  - turns of up to 30° against the exit;
+  - with `rotation: auto`, turns of up to 30° against the exit (the
+    default, `none`, searches none: the lattice stays square to the exit,
+    its rows parallel to the base edge; the user's decision of 2026-12-15);
   - masked fields within the rectangles' caps, `max_rows` x `max_columns`
     (see **Masked fields** below; 32 x 32 before the user's correction of
     2026-10-25, coverage of the selection first), merged with the
@@ -215,7 +217,7 @@ map).
 | `tip_first` | `true` | `true`, `false`: with `containment: field`, the taxels stack from the fingertip (the end of the face opposite the exit; the user's request of 2026-10-26, P5-diagonal-bus.md section 26): within 3 % of the most taxels on an exit (a symmetric field's: of the symmetric fields there, since section 26.17) the field reaching nearest the fingertip is proposed first (reach first: at a pointed tip it may end in a single taxel), then in the place of the field it displaces that field's own tie (as many taxels or more, nearest the fingertip; the field itself only should the tie give no proposal; **Tip first** below); `false` keeps coverage first: a field gives its place only to such a tie, never to fewer taxels, so the proposals are those of sections 21-24 but for those places (section 26.17; a tie with more taxels may also dominate a later field of its readout, section 26.18).  Never with `max_area`; `board` ignores it |
 | `row_sides` | `both` | with `containment: field`, the sides of the Row traces seen from outside with the tails down, written into every proposal as `routing.row_sides`: `both` (alternate rows on the two sides meeting in a funnel under the field; the narrowest tip; the Row pins fold), `left`, `right` (every row on that side, fanning in under the field; the Row pins in turn); in every side mode the Row tail is centred on the field and stacked on the centred Column tail (`diagonal-bus/10`); `board` ignores it |
 | `placement` | `far` | `far` (field away from the tails), `near`, `center` |
-| `rotation` | `auto` | `auto` (up to 30° against the base edge), `none` |
+| `rotation` | `none` | `none` (the lattice square to the base edge, its rows parallel to it: the default since the user's decision of 2026-12-15; `auto` before), `auto` (turned up to 30° against the base edge when that holds more taxels) |
 | `template` | `surface` | fixed (section 26.16): `surface_matrix_v1` (0.5 mm margins, up to 64 columns).  A request may name `surface`; `generic` (`generic_matrix_v1`, the rectangular mode's rules, up to 32 columns, a CAD option until section 26.16) is `E_SURFACE_REQUEST`.  The browser has no Board rules control |
 | `tail_extension_mm` | 20 | 6.5-72.5 mm of tail beyond the exit (at least the 6.0 mm stiffener and its 0.5 mm clearance); tails stay within 7.5-200 mm (80 mm before P5-diagonal-bus.md section 23; the map of a placement saved from a generic-template fit before section 26.16 checks that template's 7-80 mm).  With `containment: field` both tails end on the nearest line across the boards on which each is at least the shortest tail (7.5 mm) long and ends at least this far past the surface's lowest edge under it (P5-diagonal-bus.md sections 27.3 and 27.4): the nearer end this far past that edge, or farther where the shortest tail sets the line, a tail root lying so far past the edge already that 7.5 mm reaches farther (the diagonal Row bus's tail roots, one level for both boards, lie 2.9-7.5 mm past it on the fixtures with `both`, the Row roots 4.1-10.4 mm before P5-diagonal-bus.md section 20, so 20 mm ends both tails there; the proposal's `tail_reach_mm`) |
 | `strain_limit` | 0.003 | 0.0001-0.2: largest stretch of the flattened sheet (copper's elastic limit is about 0.2-0.3%); on a curved chart the stretch the sheet keeps on the part: the relaxed sheet's (ARAP's chart; soft tape creeps to it), each facet's averaged over 1 mm (since the review of 2026-11-17), a curved selection beyond it refused (`E_SURFACE_NOT_DEVELOPABLE`, with how much fits round its click), not cut down to a disk (since 2026-11-17).  The page sends 0.01 on a doubly curved selection unless Strict 0.3 % is chosen, 0.003 on every other face (the user's choice of 2026-11-17, **Gently curved faces**) |
@@ -1500,7 +1502,7 @@ proposal (#1 of a new fit), mapped onto the part, after the proposal's
 preview (one surface request at a time).  It is off when the sensor on
 the part is the inputs' own, and it is alone under the view (the user's
 request of 2026-11-02; the Gerber ZIPs are the downloads'): its title says
-what the sensor is ("32 × 12 = 384 taxels · 2.0 mm pitch · all 12 checks
+what the sensor is ("384 taxels · 32 × 12 · 2 mm pitch · all 12 checks
 pass on the part"), or what to do next ("Face selected (1823.0 mm²):
 Generate sensor to put the sensor on it", "Settings changed: …",
 "Proposal #1 (…) fitted: …"), under way or wrong.  Opened,

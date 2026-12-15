@@ -50,6 +50,10 @@
   const ORBIT_TILT_MAX_DEG = 180;
   const ORBIT_DEG_PER_PX = 0.4;
   const ORBIT_KEY_DEG = 5;
+  // On a touch screen a vertical swipe over a figure is the page's scroll (touch-action pan-y in styles.css; UI review
+  // 2026-12-14, section 9): a 3D view turns once the touch has gone this far across (CSS px) and more across than along,
+  // as the sensor on the part (web/cad/onpart.js); a 2D view pans under a finger only while it is zoomed in.
+  const TOUCH_SLOP_PX = 6;
   // Arrow-key nudges for mm inputs, whose profile step is the 1e-6 mm input resolution.
   const NUDGE_MM = 0.05;
   const COARSE_NUDGE_MM = 1;
@@ -76,6 +80,12 @@
     // maskIssues: the server's issues at matrix.mask for the form it last checked; maskCleared: the
     // note of the edit that cleared the mask (until a design is applied again).
     mask: null, maskIssues: [], maskCleared: "",
+    // nameEdited: the visitor edited the design name since the form was last set (followSize).
+    nameEdited: false,
+    // lastEdited: the id of the form field the visitor changed last (crossFieldAdvice).
+    lastEdited: null,
+    // widthEdited: the ids of the electrode fields the visitor edited since the form was last set (followPitch).
+    widthEdited: new Set(),
   };
 
   class RequestError extends Error {
@@ -236,6 +246,27 @@
       rowSides: routing.row_sides ?? "channel"
     };
     Object.entries(values).forEach(([id, item]) => { if (item !== undefined) $(id).value = item === null ? "" : String(item); });
+    state.nameEdited = false;
+    state.widthEdited = new Set();
+  }
+  function followSize(target) {
+    // The design name ends with the form's rows x columns (Tactile FPC 12x32) and follows a rows or columns edit, until
+    // the visitor edits the name (UI review 2026-12-14, 3.2: a 16 x 16 build is tactile-fpc-16x16-…).
+    if (target?.id === "name") state.nameEdited = true;
+    if (state.nameEdited || !["rows", "columns"].includes(target?.id)) return;
+    const rows = validNumber("rows"); const columns = validNumber("columns");
+    if (Number.isInteger(rows) && Number.isInteger(columns)) $("name").value = $("name").value.replace(/\d+x\d+$/, `${rows}x${columns}`);
+  }
+  function followPitch(target) {
+    // An electrode is half its pitch (fill 0.5, the user's word of 2026-11-06) and follows a pitch edit, until the
+    // visitor edits that electrode (UI review 2026-12-14, 5.1): the Row electrode follows the Y pitch, the Column
+    // electrode the X pitch (their data-pitch).
+    if (target?.dataset?.pitch) state.widthEdited.add(target.id);
+    for (const width of [$("rowWidth"), $("columnWidth")]) {
+      if (width.dataset.pitch !== target?.id || state.widthEdited.has(width.id)) continue;
+      const pitch = validNumber(target.id);
+      if (pitch !== null) width.value = String(round6(pitch / 2));
+    }
   }
 
   function applyBounds() {
@@ -313,17 +344,23 @@
     // Cross-field rules of the profile (x-cross-field-rules) as advice: they never
     // block a request, and the server's verdict on the same form replaces them.
     const number = control.type === "number" && control.value.trim() !== "" ? Number(control.value) : null;
-    if (control.dataset.pitch && number !== null) {
-      const bound = electrodeBound(control);
-      if (bound !== null && number > bound + 1e-9) {
-        return `At most ${bound} mm at ${validNumber(control.dataset.pitch)} mm pitch (${state.electrodeGap} mm isolation between electrodes).`;
-      }
+    // An electrode wider than its pitch allows: said under the one of the two fields the visitor changed last
+    // (UI review 2026-12-14, 5.2), in the form's words.
+    const electrode = control.dataset.pitch ? control : controls.find(item => item.dataset.pitch === control.id);
+    if (electrode && (control === electrode) === (state.lastEdited !== electrode.dataset.pitch)) {
+      const bound = electrodeBound(electrode);
+      const width = validNumber(electrode.id);
+      if (bound !== null && width !== null && width > bound + 1e-9) return gapText(electrode, bound);
     }
     if (control.dataset.channels && number !== null) {
       const channels = validNumber(control.dataset.channels);
       if (Number.isInteger(channels) && number < channels) return `At least ${channels}, one contact per channel (leave empty for exactly ${channels}).`;
     }
     return "";
+  }
+  function gapText(electrode, bound) {
+    // "1 mm pitch needs electrodes of at most 0.75 mm (now 1 mm)."
+    return `${Number($(electrode.dataset.pitch).value)} mm pitch needs electrodes of at most ${round6(bound)} mm (now ${Number(electrode.value)} mm).`;
   }
   function clientMessage(control) {
     // Single-field limits of the profile; these block generation.
@@ -396,10 +433,18 @@
     state.serverText = validation ? text : null;
     for (const [kind, issues] of [["error", validation?.errors], ["warning", validation?.warnings]]) {
       for (const issue of Array.isArray(issues) ? issues : []) {
-        const control = controlForPath(issue.field, validation.normalization);
+        let control = controlForPath(issue.field, validation.normalization);
         if (!control) continue;
+        let item = {kind, code: issue.code, message: issue.message};
+        if (issue.code === "E_ELECTRODE_GAP" && control.dataset.pitch) {
+          // In the form's words, under the pitch when the pitch was the field changed last (crossFieldAdvice); the
+          // electrode stays marked (pair).
+          const bound = Number(/at most ([0-9.]+) mm/.exec(String(issue.message))?.[1]);
+          item = {kind, code: issue.code, message: gapText(control, Number.isFinite(bound) ? bound : electrodeBound(control)), plain: true, pair: control.id};
+          if (state.lastEdited === control.dataset.pitch) control = $(control.dataset.pitch);
+        }
         if (!state.serverMessages.has(control.id)) state.serverMessages.set(control.id, []);
-        state.serverMessages.get(control.id).push({kind, code: issue.code, message: issue.message});
+        state.serverMessages.get(control.id).push(item);
       }
     }
     controls.forEach(renderMessages);
@@ -413,9 +458,10 @@
     const advice = !client && control.dataset.advice && state.serverText !== payloadText() ? control.dataset.advice : "";
     const items = client ? [el("span", {className: "is-error"}, client)] : [
       ...(advice ? [el("span", {className: "is-error"}, advice)] : []),
-      ...server.map(item => el("span", {className: `is-${item.kind}`}, el("code", {}, item.code), " ", String(item.message))),
+      ...server.map(item => el("span", {className: `is-${item.kind}`}, ...(item.plain ? [] : [el("code", {}, item.code), " "]), String(item.message))),
     ];
-    control.setAttribute("aria-invalid", String(Boolean(client || advice) || server.some(item => item.kind === "error")));
+    const paired = [...state.serverMessages.values()].flat().some(item => item.pair === control.id && item.kind === "error");
+    control.setAttribute("aria-invalid", String(Boolean(client || advice) || paired || server.some(item => item.kind === "error")));
     if (!box) return;
     box.replaceChildren(...items);
     box.hidden = !items.length;
@@ -437,7 +483,10 @@
     if (data && typeof data.code === "string") return new RequestError(data.code, String(data.error || "Request rejected."), data);
     return new RequestError(`HTTP_${response.status}`, `HTTP ${response.status} ${response.statusText || ""} without a JSON error body.`.replace("  ", " "));
   }
-  const describe = error => (error?.code ? `${error.code} — ${error.message}` : String(error?.message || error));
+  // The public build's engine that did not load is said as Gen by Surface says it (web/cad/api.js plainError: what
+  // happened, what to do, the code last; UI review 2026-12-14, section 10); every other refusal as the server words it.
+  const describe = error => (error?.code === "E_BROWSER_ENGINE" ? "The generator did not load. Reload the page. (E_BROWSER_ENGINE)"
+    : error?.code ? `${error.code} — ${error.message}` : String(error?.message || error));
 
   async function post(path, body, label) {
     // Generation slots are limited (503 + Retry-After) and the server times out stalled requests (408).
@@ -466,7 +515,8 @@
       && typeof data.manifest?.build_id === "string" && data.boards && typeof data.boards === "object";
   }
   const isStale = () => Boolean(state.result) && !state.busy && payloadText() !== state.builtText;
-  const downloadsReady = () => Boolean(state.result?.ok) && !state.busy && !isStale();
+  // state.cadStale: Gen by Surface's line when its shown build is no longer the inputs' (web/cad/main.js designStale).
+  const downloadsReady = () => Boolean(state.result?.ok) && !state.busy && !isStale() && !state.cadStale;
 
   async function generate() {
     if (state.busy) return;
@@ -489,6 +539,9 @@
       state.result = data;
       state.builtText = JSON.stringify(sent);
       showResult(data);
+      // An electrode too wide for its pitch: its field, under Advanced Customization, is opened and takes the focus.
+      const gap = [...state.serverMessages.values()].flat().find(item => item.pair && item.kind === "error");
+      if (!data.ok && gap) reveal($(gap.pair));
     } catch (error) {
       state.result = null;
       state.builtText = null;
@@ -508,14 +561,23 @@
     const {errors, warnings} = result.validation;
     const drcErrors = errors.filter(issue => String(issue.field).startsWith("boards.")).length;
     const maskErrors = state.maskIssues.filter(issue => issue.kind === "error").length;
-    if (result.ok && !warnings.length) setStatus("ok", `Valid build ${id} is ready for review: both boards pass every whole-board check.`);
-    else if (result.ok) setStatus("warning", `Valid build ${id} with ${plural(warnings.length, "warning")}; review them before ordering.`);
+    // Rectangular's line is the conclusion, the build id left to the Downloads and the file names (UI review 2026-12-14,
+    // 5.6): "16 × 16 · 4 mm · 61 of 61 checks pass", the one place that gives the checks' total (5.5).
+    const matrix = result.design?.matrix || {};
+    const {total, failed} = checkCounts(result);
+    const pitch = matrix.pitch_x_mm === matrix.pitch_y_mm ? `${matrix.pitch_x_mm} mm` : `${matrix.pitch_x_mm} × ${matrix.pitch_y_mm} mm`;
+    const conclusion = `${matrix.rows} × ${matrix.columns} · ${pitch} · ${total - failed} of ${total} checks pass`;
+    const rect = templateState.mode === "rect";
+    $("status").dataset.build = id;
+    if (result.ok && !warnings.length) setStatus("ok", rect ? conclusion : `Valid build ${id} is ready for review: both boards pass every whole-board check.`);
+    else if (result.ok) setStatus("warning", rect ? `${conclusion} · ${plural(warnings.length, "warning")}: review them before ordering.` : `Valid build ${id} with ${plural(warnings.length, "warning")}; review them before ordering.`);
     else if (drcErrors) setStatus("error", `Build ${id} is blocked by ${plural(drcErrors, "design-rule violation")}; see the DRC panel.`);
     else if (maskErrors) setStatus("error", `Build ${id} is blocked: the masked field from Gen by Surface does not fit the changed form (${plural(maskErrors, "issue")} in its note under Standardized manufacturing). Undo the change, fit again in CAD mode, or use the full field.`);
     else setStatus("error", `Build ${id} is blocked: correct the ${plural(errors.length, "listed issue")} (marked in the form).`);
     document.dispatchEvent(new CustomEvent("fpc:result", {detail: result}));  // CAD mode (web/cad/main.js) maps the build onto the part
   }
   function showFailure(error) {
+    delete $("status").dataset.build;
     applyServerMessages(null);
     clearBoards("No preview: the last generation failed.");
     $("summary").hidden = false;
@@ -534,42 +596,72 @@
     $("regenerate").disabled = state.busy;
     const id = state.result?.manifest?.build_id;
     $("downloadNote").textContent = state.busy ? "Downloads are disabled while a build is running."
+      : state.cadStale ? state.cadStale
       : stale ? `Downloads are disabled: the form no longer matches build ${id}. Regenerate first.`
         : ready ? `Build ${id}. Every file name starts with this build id.`
           : "Downloads are enabled only for a valid build that matches the form.";
     showBoard();
   }
   function showBoard() {
-    // Ordering and fabrication (the user's request of 2026-11-17, "gen也加入reading board"): the reading board the form's
-    // sensor plugs into (web/boards.js tailsBoard: its rows and columns, the Library's rule, while each tail is one pin
-    // per line; the board with the connectors its tails were sized to, a Reader or connector pins chosen: the review of
-    // 2026-11-17), its bundle (Gerber, BOM, pick and place) and licence beside the guide, following every change of the
-    // design (a fit applied, an edit).  A static file: never disabled with the build's downloads.  The pieces' dot never
-    // starts a line (a no-break space before it, as library.js's lines).
+    // Ordering and fabrication (the user's request of 2026-11-17, "gen也加入reading board"): the reading board the
+    // generated sensor plugs into (web/boards.js tailsBoard: its rows and columns, the Library's rule, while each tail is
+    // one pin per line; the board with the connectors its tails were sized to: the review of 2026-11-17), its bundle
+    // (Gerber, BOM, pick and place) and licence beside the guide.  Since the UI review of 2026-12-14 (3.7) it follows the
+    // last build, not the form, and goes stale with the build's downloads; under it, which tail goes into which socket and
+    // the size the firmware reads (the docs' rule: its rows are the 16-pin connector's lines, its columns the 32-pin's).
+    // The pieces' dot never starts a line (a no-break space before it, as library.js's lines).
     const boards = window.FlexiTacBoards;
     const cell = $("readingBoard");
     if (!boards || !cell) return;
-    const number = id => ($(id).value.trim() === "" ? null : Number($(id).value));
-    const seen = boards.tailsBoard(number("rows"), number("columns"), number("rowPins"), number("columnPins"));
+    const built = state.result?.ok ? state.result : null;
+    const tails = built ? ["row", "column"].map(key => built.boards?.[key]) : [];
+    const lines = board => Number(board?.metrics?.channel_count);
+    const pins = board => Number(board?.tail?.connector_pins) || lines(board);
+    const seen = tails.every(Boolean) && tails.length ? boards.tailsBoard(lines(tails[0]), lines(tails[1]), pins(tails[0]), pins(tails[1])) : null;
     const board = seen?.board;
-    const key = board ? board.id : seen ? `none: ${seen.why}` : "";
-    if (cell.dataset.board === key) return;
-    cell.dataset.board = key;
-    const size = `ZIP, ${Math.max(1, Math.round((board?.bytes || 0) / 1e3))} kB`;
-    cell.replaceChildren(...(board ? [el("span", {}, board.label), "\u00a0· ",
-      el("a", {href: boards.href(board), download: board.file, "data-board": board.id, "aria-label": `Reading board ${board.label}, ${size}`}, size), "\u00a0· ",
-      el("a", {href: boards.NOTICE, target: "_blank", rel: "noopener"}, "CC BY-NC 4.0")]
-      : [seen ? `none (${seen.why})` : "—"]));
+    const key = board ? `${board.id} ${built.manifest?.build_id}` : seen ? `none: ${seen.why}` : "";
+    if (cell.dataset.built !== key) {
+      cell.dataset.built = key;
+      cell.dataset.board = board ? board.id : seen ? `none: ${seen.why}` : "";
+      const size = `ZIP, ${Math.max(1, Math.round((board?.bytes || 0) / 1e3))} kB`;
+      cell.replaceChildren(...(board ? [el("span", {}, board.label), "\u00a0· ",
+        el("a", {href: boards.href(board), download: board.file, "data-board": board.id, "aria-label": `Reading board ${board.label}, ${size}`}, size), "\u00a0· ",
+        el("a", {href: boards.NOTICE, target: "_blank", rel: "noopener"}, "CC BY-NC 4.0")]
+        : [seen ? `none (${seen.why})` : "—"]));
+      $("boardSockets").textContent = board ? boardSockets(board, tails, lines, pins) : "";
+    }
+    const stale = !downloadsReady();
+    [cell, $("boardSockets")].forEach(node => node.classList.toggle("is-stale", stale));
+    cell.querySelectorAll("a").forEach(link => { link.tabIndex = stale ? -1 : 0; link.toggleAttribute("aria-disabled", stale); });
+  }
+  function boardSockets(board, tails, lines, pins) {
+    // Each tail's socket on the board (the fewer pins into the smaller connector, the Top FPC first on a tie) and the
+    // size the firmware reads (its rows the 16-pin socket's lines, its columns the 32-pin's); the 32 x 32 board's state
+    // as the FlexiTac docs give it (UI review 2026-12-14, D6).
+    const sides = [...tails].sort((a, b) => pins(a) - pins(b) || (a.physical_side === "top" ? -1 : b.physical_side === "top" ? 1 : 0));
+    const socket = new Map(sides.map((tail, at) => [tail, board.pins[at]]));
+    const name = tail => `${String(tail.physical_side || "").replace(/^./, c => c.toUpperCase())} FPC tail (${plural(lines(tail), "line")})`;
+    const ordered = [...tails].sort((a, b) => (a.physical_side === "top" ? -1 : b.physical_side === "top" ? 1 : 0));
+    const plugs = ordered.map(tail => `${name(tail)} → ${socket.get(tail)}-pin socket`);
+    if (board.pins[0] !== board.pins[1]) return [...plugs, `read as ${lines(sides[0])} × ${lines(sides[1])}`].join(" · ");
+    return `${plugs.join(" · ")}. The ${board.label} board is in development: design files only, firmware not in the FlexiTac docs yet.`;
   }
   function renderStaleDetail() {
-    const id = state.result?.manifest?.build_id;
-    let text = `Previews, checks and downloads below still show build ${id}.`;
-    if (state.live) text += state.live.ok ? ` The changed form validates (it would become build ${state.live.buildId}).` : ` The changed form has ${plural(state.live.errors, "error")}.`;
+    // Without the two build ids (UI review 2026-12-14, 5.4): the Downloads note and the file names carry the build's.
+    let text = "Previews, checks and downloads below still show the last build.";
+    if (state.live) text += state.live.ok ? " The changed form validates." : ` The changed form has ${plural(state.live.errors, "error")}.`;
     $("staleDetail").textContent = text;
   }
   function onFormEdit(target) {
-    if (target?.dataset?.field) state.serverMessages.delete(target.id);  // it described the previous value
+    if (target?.dataset?.field && payloadText() !== state.serverText) {
+      // They described the previous value (a change event after the input the server checked keeps them).
+      state.serverMessages.delete(target.id);
+      state.serverMessages.forEach((items, id) => state.serverMessages.set(id, items.filter(item => item.pair !== target.id)));
+    }
+    if (target?.dataset?.field) state.lastEdited = target.id;
     if (target && ["rows", "columns"].includes(target.id)) clearMask(`${target.id} changed`);
+    followSize(target);
+    followPitch(target);
     if (target?.id === "rowSides") showMaskNote();  // its text names the Row traces
     if (!target || target.id === "rowSides") {
       // The limits, badge and rules are those of the Row traces' rule set (a design applied: target null).
@@ -610,7 +702,7 @@
     const board = /^boards\.(row|column)\b/.exec(String(issue.field));
     const mask = /^matrix\.mask(\[|$)/.test(String(issue.field));
     const where = control ? el("button", {type: "button", className: "field-link", "data-target": control.id}, labelFor(issue.field, normalization))
-      : board ? el("a", {href: `#drc-${board[1]}`}, labelFor(issue.field))
+      : board ? el("button", {type: "button", className: "field-link", "data-drc": board[1]}, labelFor(issue.field))
         : mask ? el("a", {href: "#maskNote", className: "field-path"}, `Masked field (${issue.field})`)
           : el("span", {className: "field-path"}, String(issue.field || "design"));
     return el("li", {className: `is-${kind}`}, el("code", {}, String(issue.code)), " ", where, ` — ${issue.message}`);
@@ -1701,12 +1793,14 @@
   function boardMeta(board) {
     const metrics = board.metrics || {}; const tail = board.tail || {};
     const pins = Number(tail.connector_pins) || Number(tail.connector_channels) || 0;
-    const unused = pins - (Number(tail.connector_channels) || pins);
-    const connector = `${pins}-pin connector${unused > 0 ? ` (${unused} NC)` : ""}`;
+    // The tail's lines (and its contacts when a larger connector adds NC ones) and its width, not "channels" or an
+    // "N-pin connector" the reading board does not have (UI review 2026-12-14, 3.9 and 6.1).
+    const lines = Number(metrics.channel_count);
+    const width = Number(tail.width_mm);
     return [
       `${String(board.physical_side || "unassigned").toUpperCase()} FPC`,
-      plural(metrics.channel_count, "channel"),
-      tail.fanout_lane_count ? `${plural(tail.fanout_lane_count, "lane")} → ${connector}` : connector,
+      `${plural(lines, "line")}${pins > lines ? `, ${pins} contacts` : ""}`,
+      ...(Number.isFinite(width) ? [`tail ${width} mm`] : []),
       `${Number(metrics.outline_width_mm).toFixed(1)} × ${Number(metrics.outline_height_mm).toFixed(1)} mm`,
     ].join(" · ");
   }
@@ -1812,6 +1906,7 @@
     const w = clamp(next.w, base.w / MAX_ZOOM, base.w); const h = w * base.h / base.w;
     const cx = clamp(next.x + next.w / 2, base.x, base.x + base.w); const cy = clamp(next.y + next.h / 2, base.y, base.y + base.h);
     zoom.view = w >= base.w ? null : {x: cx - w / 2, y: cy - h / 2, w, h};
+    pane.classList.toggle("is-zoomed", Boolean(zoom.view));  // styles.css: touch-action none (a finger pans it), else pan-y
     const shown = zoom.view || base;
     svg.setAttribute("viewBox", [shown.x, shown.y, shown.w, shown.h].map(round6).join(" "));
     updateZoomReadout(pane);
@@ -1868,6 +1963,7 @@
     pane.addEventListener("pointerdown", event => {
       const zoom = zooms.get(pane.id); const matrix = pane.querySelector("svg")?.getScreenCTM();
       if (!zoom || !matrix || event.button !== 0) return;
+      if (event.pointerType === "touch" && !zoom.view) return;  // at its fit there is nothing to pan: the swipe is the page's
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY, view: {...(zoom.view || zoom.base)}, scale: matrix.a};
       pane.setPointerCapture(event.pointerId);
       pane.classList.add("is-panning");
@@ -2042,12 +2138,17 @@
     };
     target.addEventListener("pointerdown", event => {
       if (!active() || event.button !== 0) return;
-      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, view};
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, view, held: event.pointerType === "touch"};
       target.setPointerCapture(event.pointerId);
       target.classList.add("is-orbiting");
     });
     target.addEventListener("pointermove", event => {
       if (!drag || event.pointerId !== drag.id) return;
+      if (drag.held) {  // a touch: nothing turns until it goes across (TOUCH_SLOP_PX); then the turn catches up
+        const across = Math.abs(event.clientX - drag.x); const along = Math.abs(event.clientY - drag.y);
+        if (!(across >= TOUCH_SLOP_PX && across > along)) return;
+        drag.held = false;
+      }
       turn({tilt: drag.view.tilt - (event.clientY - drag.y) * ORBIT_DEG_PER_PX, spin: drag.view.spin - (event.clientX - drag.x) * ORBIT_DEG_PER_PX}, false);
     });
     const stop = event => {
@@ -2118,12 +2219,29 @@
     if (!records.length) return el("p", {id: `drc-${key}`}, `${capitalize(key)} FPC: no DRC record was returned.`);
     const failed = records.filter(record => record.passed !== true).length;
     const rows = records.map(drcRow);
-    if (verification.registration) rows.push(registrationRow(verification.registration));
+    // The cross-board registration is one check: listed once, in the Row FPC's table, so the two headers add up to the
+    // total (30 + 30 + 1; UI review 2026-12-14, 5.5).
+    const registration = key === "row" ? verification.registration : null;
+    if (registration) rows.push(registrationRow(registration));
+    const rules = failed ? `${failed} of ${records.length} rules fail` : `all ${records.length} rules`;
+    const caption = !registration ? (failed ? rules : `${rules} pass`)
+      : !failed && registration.passed ? `${rules} and the registration check pass`
+        : `${failed ? rules : `${rules} pass`} · the registration check ${registration.passed ? "passes" : "fails"}`;
     return el("table", {className: "drc-table", id: `drc-${key}`},
       el("caption", {}, `${roleTitle(board)} (${board.physical_side} of the stack) · `,
-        el("span", {className: failed ? "drc-badge fail" : "drc-badge pass"}, failed ? `${failed} of ${records.length} rules fail` : `all ${records.length} rules pass`)),
+        el("span", {className: failed || registration?.passed === false ? "drc-badge fail" : "drc-badge pass"}, caption)),
       el("thead", {}, el("tr", {}, ...["Rule", "Measured", "Required", "Result"].map(name => el("th", {scope: "col"}, name)))),
       el("tbody", {}, rows));
+  }
+  function checkCounts(result) {
+    // Both boards' rules and the registration once: {total, failed}.
+    const counts = BOARD_KEYS.map(key => {
+      const board = result?.boards?.[key];
+      const records = Object.values(board?.verification?.checks || {}).filter(record => record && typeof record === "object");
+      if (board?.verification?.registration && key === "row") records.push(board.verification.registration);
+      return {total: records.length, failed: records.filter(record => record.passed !== true).length};
+    });
+    return {total: counts.reduce((sum, count) => sum + count.total, 0), failed: counts.reduce((sum, count) => sum + count.failed, 0)};
   }
   function renderDrc(result) {
     $("drcTables").replaceChildren(
@@ -2133,16 +2251,10 @@
     $("drcMeta").textContent = verification ? `${verification.drc_version} · numeric tolerance ${verification.numeric_epsilon_mm} mm` : "";
     // The folded panel's one line: every check passing, or how many fail.  A failing build opens it, listing only the
     // failing rules ("Show all checks" lists the rest); a passing one leaves it as the user left it.
-    const counts = BOARD_KEYS.map(key => {
-      const board = result.boards[key];
-      const records = Object.values(board?.verification?.checks || {}).filter(record => record && typeof record === "object");
-      if (board?.verification?.registration && key === "row") records.push(board.verification.registration);
-      return {total: records.length, failed: records.filter(record => record.passed !== true).length};
-    });
-    const total = counts.reduce((sum, count) => sum + count.total, 0);
-    const failed = counts.reduce((sum, count) => sum + count.failed, 0);
+    const {total, failed} = checkCounts(result);
     const panel = $("drcPanel");
-    $("drcTotal").textContent = !total ? "" : failed ? `${failed} of ${total} checks fail` : `✓ all ${total} checks pass`;
+    // The total is the status line's (UI review 2026-12-14, 5.5); a failing build's count is said here.
+    $("drcTotal").textContent = !total ? "" : failed ? `${failed} of ${total} checks fail` : "✓ all pass";
     $("drcTotal").className = `drc-total ${failed ? "is-fail" : "is-pass"}`;
     panel.classList.toggle("only-failures", failed > 0);
     $("drcShowAll").hidden = !failed;
@@ -2205,6 +2317,8 @@
       const served = response.headers.get("X-Build-Id");
       const name = dispositionName(response.headers.get("Content-Disposition")) || exportFallbackName(kind, result);
       saveBlob(name, await response.blob());
+      // Gen by Surface ticks its step 3 once both Gerber ZIPs of its build are saved (web/cad/main.js onExported).
+      if (!served || served === id) document.dispatchEvent(new CustomEvent("fpc:exported", {detail: {kind, build_id: id}}));
       if (served && served !== id) setStatus("warning", `Saved ${name}, but the server built ${served} instead of ${id}; regenerate before using it.`);
       else if (!shown()) setStatus("warning", `Saved ${name} from the previous build ${id}; the page now shows ${state.result ? `build ${state.result.manifest.build_id}` : "no build"}.`);
       else if (kind === "easyeda-pro") setStatus("ok", `Saved ${name} from build ${id}. Import each .epro2 into EasyEDA Pro and check FPC mode, the stiffener and DRC there (README_EASYEDA.txt).`);
@@ -2288,7 +2402,74 @@
     $("orderOptions").replaceChildren(...items.filter(entry => entry.kind === "order_option").map(item));
     $("orderNotes").replaceChildren(...items.filter(entry => entry.kind === "review_note").map(item));
     if (!items.length) $("orderOptions").replaceChildren(el("li", {}, "/api/default sent no order requirements; see ORDER_NOTES.txt in each Gerber ZIP."));
+    // Each value whole, a dot never starting a line (as the reading board's pieces).
+    orderItems = items;
+    const settings = orderSettings(items);
+    $("orderSettings").replaceChildren(...(settings ? settings.flatMap((piece, at) => [at ? "\u00a0· " : "", el("span", {}, piece)])
+      : ["See ORDER_NOTES.txt in each Gerber ZIP."]));
+    $("orderCopy").disabled = !settings;
+    // The row in Chinese or English (orderLang): its label, its values' words, Copy and the line on the upload.
+    const chinese = orderLang === "zh" && Boolean(settings);
+    const words = ORDER_WORDS[chinese ? "zh" : "en"];
+    for (const [id, text] of [["orderLabel", words.label], ["orderCopy", words.copy], ["orderUpload", words.upload], ["orderSettings", null]]) {
+      const node = $(id);
+      if (text !== null) node.textContent = text;
+      if (chinese) node.lang = "zh-Hans"; else node.removeAttribute("lang");
+    }
+    const other = $("orderLang");
+    other.hidden = !settings;
+    other.textContent = chinese ? "English" : "中文";
+    other.lang = chinese ? "en" : "zh-Hans";
   }
+  // The order settings in Chinese (UI review 2026-12-14, section 10 and D11: the course is bilingual and many visitors
+  // order from JLC's Chinese site): this one row, by its 中文 button or ?lang=zh (kept in the address, no history entry);
+  // every other word of the page and the ZIPs' ORDER_NOTES.txt stay English.  No value is typed here either: the words
+  // only, round the profile's values.
+  const ORDER_WORDS = {
+    en: {label: "Order settings", copy: "Copy", copied: "Copied", upload: "Upload each ZIP as its own design, then compare JLCPCB's preview with the drawings above."},
+    zh: {label: "下单参数", copy: "复制", copied: "已复制", upload: "每个 ZIP 单独上传为一个设计，再把嘉立创的预览图和上面的图纸对一遍。"},
+  };
+  let orderLang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+  let orderItems = [];
+  $("orderLang").addEventListener("click", () => {
+    orderLang = orderLang === "zh" ? "en" : "zh";
+    const pairs = location.search.slice(1).split("&").filter(pair => pair !== "" && pair.split("=")[0] !== "lang");
+    if (orderLang === "zh") pairs.push("lang=zh");
+    history.replaceState(history.state, "", `${location.pathname}${pairs.length ? `?${pairs.join("&")}` : ""}${location.hash}`);
+    renderOrderRequirements(orderItems);
+  });
+  function orderSettings(items) {
+    // The Order settings row (UI review 2026-12-14): the order options' own values (the profile's, as ORDER_NOTES.txt
+    // has them) on one line, as its pieces; null when one is missing, so the page never shows a value the profile did not send.
+    const values = Object.fromEntries(items.filter(entry => entry.kind === "order_option").map(entry => [entry.id, entry.values || {}]));
+    const layers = values.fpc_thickness?.fpc_layers, thickness = values.fpc_thickness?.fpc_thickness_mm;
+    const copper = values.copper_weight?.copper_weight_oz, finish = values.surface_finish?.surface_finish;
+    const fingers = values.gold_finger_thickness?.gold_finger_thickness_mm, stiffener = values.pi_stiffener;
+    const outline = values.outline_tolerance?.outline_tolerance_mm;
+    const numbers = [layers, thickness, copper, fingers, stiffener?.thickness_mm, outline];
+    if (!numbers.every(Number.isFinite) || !finish || values.gold_finger_thickness?.gold_fingers !== true) return null;
+    const material = stiffener.material === "polyimide" ? "PI" : stiffener.material;
+    if (!material) return null;
+    const mm = value => `${Number(value)} mm`;
+    if (orderLang === "zh") {
+      return [`FPC 软板`, `${layers} 层`, `板厚 ${mm(thickness)}`, `铜厚 ${Number(copper)} oz`, `表面处理 ${finish}`, `金手指厚度 ${mm(fingers)}`,
+        `${material} 补强 ${mm(stiffener.thickness_mm)}`, `外形公差 ±${mm(outline)}`];
+    }
+    return [`Flex`, `${layers} layers`, mm(thickness), `${Number(copper)} oz`, finish, `gold fingers ${mm(fingers)}`,
+      `${material} stiffener ${mm(stiffener.thickness_mm)}`, `outline ±${mm(outline)}`];
+  }
+  $("orderCopy").addEventListener("click", async () => {
+    // Copy the Order settings line; where the clipboard is refused, select it for the visitor's own copy.
+    const button = $("orderCopy"); const text = $("orderSettings").textContent.replace(/\u00a0/g, " ");
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = ORDER_WORDS[orderLang].copied;
+      setTimeout(() => { button.textContent = ORDER_WORDS[orderLang].copy; }, 1500);
+    } catch (error) {
+      const range = document.createRange(); range.selectNodeContents($("orderSettings"));
+      const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    }
+  });
 
   // -- design templates (CAD mode, web/cad/main.js) ----------------------------------
   // The form's template is state.design.template_id: payload() sends it, so builtText and
@@ -2341,6 +2522,28 @@
     if (state.result && !state.busy && payloadText() === state.builtText) applyServerMessages(state.result.validation, state.builtText);
     refreshControls();
     scheduleLiveValidation();
+  }
+  // Each mode keeps its own last design (UI review 2026-12-14, 3.4: a 16 x 16 built in Rectangular came back as Gen by
+  // Surface's 32 x 12, marked stale): leaving a mode keeps its form and its build (a build of its own template: the
+  // default one is Rectangular's), entering it puts them back and shows that build again ("fpc:result": Gen by Surface
+  // maps its own build onto the part again).  Not while a build runs: its result lands in the mode it lands in.
+  const designs = new Map();
+  const modeOfResult = result => (result?.design?.template_id === templateState.defaultId ? "rect" : "cad");
+  function keepDesign(mode) {
+    if (state.busy || !state.result || modeOfResult(state.result) !== mode) return;
+    designs.set(mode, {values: controls.map(control => [control, control.value]), result: state.result, builtText: state.builtText,
+      mask: state.mask, maskIssues: state.maskIssues, maskCleared: state.maskCleared,
+      nameEdited: state.nameEdited, widthEdited: new Set(state.widthEdited), lastEdited: state.lastEdited});
+  }
+  function restoreDesign(mode) {
+    const kept = designs.get(mode);
+    if (!kept || state.busy || state.result === kept.result) return;
+    kept.values.forEach(([control, item]) => { control.value = item; });
+    Object.assign(state, {result: kept.result, builtText: kept.builtText, mask: kept.mask, maskIssues: kept.maskIssues, maskCleared: kept.maskCleared,
+      nameEdited: kept.nameEdited, widthEdited: new Set(kept.widthEdited), lastEdited: kept.lastEdited});
+    showMaskNote();
+    showResult(kept.result);
+    onFormEdit(null);
   }
   function syncTemplate() {
     const wanted = () => (templateState.mode === "cad" && templateState.cadId) || templateState.defaultId;
@@ -2426,17 +2629,42 @@
     const [fine, coarse] = nudgeSizes(control);
     nudge(control, event.key === "ArrowUp" ? 1 : -1, event.shiftKey ? coarse : fine);
   });
+  // The header's mode switch (gen.html #modePicker; the review of 2026-12-14): an arrow key moves the focus to the other
+  // mode without choosing it (a radio group's arrows had switched the whole page); Enter or Space chooses it.
+  $("modePicker")?.addEventListener("keydown", event => {
+    const radios = [...document.querySelectorAll('input[name="appMode"]')];
+    const at = radios.indexOf(event.target);
+    if (at < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      radios[(at + (["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1) + radios.length) % radios.length].focus();
+    } else if (event.key === "Enter" && !event.target.checked) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
   $("regenerate").addEventListener("click", generate);
+  // Under Generate & validate (UI review 2026-12-14, 5.3): to the Downloads card (a button: a #hash would switch the mode).
+  $("toDownloads").addEventListener("click", () => document.querySelector(".downloads").scrollIntoView({block: "start",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}));
   // "Use the full field": drop the masked field of a CAD proposal (the form then builds rows × columns).
   $("clearMask").addEventListener("click", () => { clearMask("you chose the full field"); onFormEdit(null); });
   // CAD mode (web/cad/main.js): see "design templates" above.
-  document.addEventListener("fpc:mode", event => { templateState.mode = event.detail?.mode === "cad" ? "cad" : "rect"; syncTemplate(); });
+  document.addEventListener("fpc:mode", event => {
+    const mode = event.detail?.mode === "cad" ? "cad" : "rect";
+    if (mode !== templateState.mode) { keepDesign(templateState.mode); templateState.mode = mode; restoreDesign(mode); }
+    syncTemplate();
+  });
   document.addEventListener("fpc:template-info", event => { if (event.detail) event.detail.result = templateInfo(event.detail.template_id); });
+  document.addEventListener("fpc:design-stale", event => { state.cadStale = event.detail?.stale ? event.detail.text : null; refreshControls(); });
   document.addEventListener("fpc:apply-design", event => { if (event.detail) event.detail.result = applyDesign(event.detail.design); });
   document.addEventListener("fpc:board-art", event => { if (event.detail) event.detail.result = boardArt(event.detail); });
   $("summary").addEventListener("click", event => {
     const target = event.target.closest("[data-target]");
     if (target) reveal($(target.dataset.target));
+    // A board's design checks: the panel opened at its table, the address (and so the mode) left as it is.
+    const drc = event.target.closest("[data-drc]");
+    if (drc) { $("drcPanel").open = true; ($(`drc-${drc.dataset.drc}`) || $("drcPanel")).scrollIntoView({block: "start"}); }
   });
   document.querySelectorAll("[data-download]").forEach(button => button.addEventListener("click", () => downloadDocument(button.dataset.download)));
   document.querySelectorAll("[data-export]").forEach(button => button.addEventListener("click", () => downloadExport(button.dataset.export, button.textContent.trim())));

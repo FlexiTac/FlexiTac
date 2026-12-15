@@ -1777,7 +1777,9 @@ allows no inline script, hence a file), runs only on those two pages (their
 
 - on the Library, a generator's address of before to `gen.html` with the
   same query and hash: a query naming one of `GEN_KEYS` (`part`, `sample`,
-  `debug`: `./?part=<id>`, `./?sample=<id>`, `?debug`) or a hash of
+  `debug`: `./?part=<id>`, `./?sample=<id>`, `?debug`; and `face`, `edge`,
+  `set`, the design the generator keeps in its address since 2026-12-14, and
+  `lang`, its order settings' language) or a hash of
   `GEN_HASHES` (`#rect`; `#cad`, CAD mode's name before 2026-10-30, still
   Gen by Surface; the generator's own anchors, its design checks' links
   `#drc-row`, `#drc-column` and `#maskNote`);
@@ -3312,7 +3314,10 @@ branches'.  Merged:
   sensors and the showcase's three), 8.0 MB (7.68) and 0.985 MB (0.95).
   Raised when the Unitree Dex3-1 came back (2026-11-18): 29.2 MB (28.31),
   8.9 MB (8.56: 306 pictures of 102 sensors and the showcase's three),
-  8.3 MB (7.97) and 1.02 MB (0.98).
+  8.3 MB (7.97) and 1.02 MB (0.98).  `web/library/` raised again when
+  each sensor's simulation config became `rss-flexitac-sensor/v2`
+  (2026-11-28: every taxel's centre and normal; `sim/`, 102 files, from
+  0.37 to 1.85 MB): 31.1 MB (30.16).
 - **After its verification** (2026-11-17, pass-with-fixes).  The public
   copy's suite reads no private file unasked (`test_library`'s reBot test
   had read `tools/library_scenes.py` and failed there; `test_static_site`

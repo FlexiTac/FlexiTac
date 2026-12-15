@@ -321,7 +321,8 @@ def part_first_page(browser):
           "entry of their own and nothing of their page painted; the Library's own (its sensors, places, the showcase, ?probe) staying, painted",
           wrong == {}, wrong)
     check("first page: the site's folder is the Library and gen.html the generator",
-          seen[""]["title"] == "Library · FlexiTac-Gen" and seen["#rect"]["title"] == "FlexiTac-Gen", (seen[""]["title"], seen["#rect"]["title"]))
+          seen[""]["title"] == "Library · FlexiTac-Gen" and seen["#rect"]["title"] in ("FlexiTac-Gen", "Rectangular · FlexiTac-Gen"),
+          (seen[""]["title"], seen["#rect"]["title"]))  # the generator's title names its mode once its script has run (2026-12-14)
     # The header's counts on the first page (the review of 2026-11-16): refreshed from GitHub's API (answered here) as on
     # the generator, asked once by the Library's page, kept for the tab (gen.html in it asks no more).
     context = browser.new_context(viewport={"width": 1440, "height": 900})

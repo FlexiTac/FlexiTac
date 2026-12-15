@@ -635,7 +635,7 @@ PI stiffener at the contacts, a +/-0.05 mm outline tolerance (a special
 request) and ENIG, and check that the 0.3 mm gold fingers come out within
 +/-0.05 mm (JLC's trace tolerance is +/-20%).  The boards have one copper
 layer, so the 2-layer order's bottom copper stays empty, as the
-[FlexiTac fabrication guide](https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db)
+[FlexiTac fabrication guide](https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv)
 orders them (0.2 mm since 2026-11-06; a 1-layer 0.11 mm FPC before).  By
 JLC's rule the thickness with a stiffener is the FPC's plus the stiffener's,
 so the 0.2 mm FPC takes the 0.1 mm stiffener (0.225 mm until the user's

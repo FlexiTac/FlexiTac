@@ -908,6 +908,7 @@ def _order_notes(build: Mapping[str, Any], boards: Sequence[tuple[Mapping[str, A
         fanout = next(route["width_mm"] for route in board["layers"]["top_copper"]["routes"] if route["segment"] == "fanout")
         lines.extend(_note(_trace_tolerance(float(fanout), profile), "  ", "    "))
         lines.extend(_note(f"Archive: {names[board['physical_side'] + '_fpc_gerber_zip']}", "  ", "    "))
+        lines.extend(_note(_reading_board_note(board, build["boards_by_side"]), "  ", "    "))
         for group in groups:
             lines.extend(_note(f"Stiffener layer: {group['gerber']} ({group['material']} {group['thickness']} mm, {group['side']} side)", "  ", "    "))
         lines.extend(_note(_coverlay_window_note(board, profile), "  ", "    "))
@@ -931,6 +932,31 @@ def _order_notes(build: Mapping[str, Any], boards: Sequence[tuple[Mapping[str, A
     for key in _cited_sources(records):
         lines.extend(_note(f"{key}: {_source_text(profile, key)}", "- ", "  "))
     return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+# The FlexiTac reading boards by their two sockets' pins, the smaller first (web/boards.js BOARDS, surface/reader.py).
+_READING_BOARDS = (("32 x 16", (16, 32)), ("32 x 32", (32, 32)))
+
+
+def _reading_board_note(board: Mapping[str, Any], boards_by_side: Mapping[str, Mapping[str, Any]]) -> str:
+    """The ORDER_NOTES.txt line of the socket a board's tail goes into (the UI review of 2026-12-14, 3.8: the sources
+    cite the 16-pin connector under "rows" and the 32-pin one under "columns", whatever the design's lines).
+
+    The page's rule (web/boards.js tailsBoard, web/app.js boardSockets): the two tails take the FlexiTac reading board
+    whose sockets hold them, the tail with fewer contacts the smaller socket, the top board first on a tie; the
+    firmware reads the smaller socket's lines as its rows.  More than 32 contacts on a tail: neither board.
+    """
+
+    tails = sorted(boards_by_side.values(), key=lambda item: (int(item["tail"]["connector_pins"]), item["physical_side"] != "top"))
+    pins = [int(item["tail"]["connector_pins"]) for item in tails]
+    reader = next(((name, sockets) for name, sockets in _READING_BOARDS if pins[0] <= sockets[0] and pins[1] <= sockets[1]), None)
+    if reader is None:
+        return f"Reading board: neither FlexiTac reading board takes these tails ({pins[0]} and {pins[1]} contacts; at most 32 on a tail)."
+    name, sockets = reader
+    socket = sockets[next(index for index, item in enumerate(tails) if item["id"] == board["id"])]
+    read = f"read as {pins[0]} x {pins[1]}" if sockets[0] != sockets[1] else "in development: design files only"
+    return (f"Reading board: this tail ({board['tail']['connector_pins']} contacts) goes into the {socket}-pin socket of the FlexiTac "
+            f"reading board {name} ({read}).")
 
 
 # How the order notes name a board's coverlay windows (engine.layout's opening kinds).
@@ -1417,8 +1443,9 @@ def _check_order_notes(
     data: bytes, build: Mapping[str, Any], boards: Sequence[tuple[Mapping[str, Any], Sequence[Mapping[str, Any]]]]
 ) -> None:
     """ORDER_NOTES.txt states, in this order and whitespace aside, the build and
-    profile, each board with its archive and stiffener layers, every order
-    requirement with its reason, the upload checks and every cited source."""
+    profile, each board with its archive, the reading board's socket its tail
+    goes into and its stiffener layers, every order requirement with its
+    reason, the upload checks and every cited source."""
 
     text = data.decode("utf-8")
     if not text.endswith("\n") or "\r" in text or any(line != line.rstrip() for line in text.split("\n")):
@@ -1437,6 +1464,7 @@ def _check_order_notes(
         )
         phrases.append(_trace_tolerance(float(routing["trace_width_mm"]), profile))
         phrases.append(f"Archive: {names[board['physical_side'] + '_fpc_gerber_zip']}")
+        phrases.append(_reading_board_note(board, build["boards_by_side"]))
         phrases += [f"Stiffener layer: {group['gerber']} ({group['material']} {group['thickness']} mm" for group in groups]
         phrases.append(_coverlay_window_note(board, profile))
         phrases += _row_contact_phrases(board)

@@ -79,7 +79,7 @@
   "scene_sha256": "e89cca5ccaad155d3633afdf2cab23ca220df196b584cc5415c015118531aab1",
   "art_sha256": "d25710d94993f05c4740978cf5d8293a8f35eac71521544804978bec471d3b7f",
   "placed_sha256": "9b486c99c7eeb268fec5bc517f11f2b675158edd3836d94a278ae2016cec3773",
-  "figure_sha256": "e38217818ff99c16f8d898f74079f4297bb51b7613218839c04ae9f2a59ab1c1",
+  "figure_sha256": "314c18fb346172a7e456c0954e76f7851d12626c2cd02c04d637cfa0b3a6b303",
   "view_sha256": "d8f62f02c31bbc3399cff1c62208165df0188518a995a5f862ef3284312bf685",
   "look": "photo",
   "margins_px": {
@@ -130,7 +130,7 @@
  },
  "tutorial": {
   "label": "FlexiTac fabrication guide",
-  "href": "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db"
+  "href": "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv"
  },
  "sources": [
   {

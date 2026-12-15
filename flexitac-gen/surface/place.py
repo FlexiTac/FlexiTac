@@ -132,8 +132,8 @@ def map_route(header: Mapping[str, Any], mesh_bytes: bytes, cache: Any = None) -
         mapped["border"] = border_module.echo(given)
     # The placement of the mapped design (its tail lengths may differ from the proposal's).
     mapped["placement"] = dict(placement, design=result["design"], build_id=result["manifest"]["build_id"])
-    # The sensor as a simulator loads it (surface.simulation): its grid, the columns each row keeps and the face, in
-    # the STL's millimetres; none for a grid of one row or one column, which has no plane to lay a film on.
+    # The sensor as a simulator loads it (surface.simulation): every taxel's centre and normal, row by column, and the
+    # face, in the STL's millimetres; none for a grid of one row or one column, which has no plane to lay a film on.
     try:
         mapped["simulation"] = simulation.sensor_config(
             mapped, result["design"], [mesh.vertices[v] for v in chart.loops[chart.outer]]

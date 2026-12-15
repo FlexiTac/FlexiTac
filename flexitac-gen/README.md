@@ -505,7 +505,7 @@ the site build checks them).
   fingers come out within +/-0.05 mm (JLC's trace tolerance is +/-20%).
   The boards have one copper layer: the 2-layer order's bottom copper
   stays empty, as the
-  [FlexiTac fabrication guide](https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db)
+  [FlexiTac fabrication guide](https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv)
   orders them (0.2 mm, since 2026-11-06; 0.11 mm 1-layer before).
   Step 3 links the guide ("Ordering and fabrication") and names the
   FlexiTac reading board the sensor's tails plug into, with its ZIP (since
@@ -574,13 +574,13 @@ narrower than 0.1016 mm (accepted down to 0.1 mm before) are now rejected.
 
 ## Use a sensor in simulation
 
-Any sensor designed here can go into a simulator as it is, as its **simulation config**: a JSON file (`rss-flexitac-sensor/v1`, [surface/simulation.py](surface/simulation.py)) holding, in the part's millimetres:
-- the taxel grid on the part;
-- the columns each row keeps (the mask);
-- the face's outline;
-- the part mesh's SHA-256.
+Any sensor designed here can go into a simulator as it is, as its **simulation config**: a JSON file (`rss-flexitac-sensor/v2`, [surface/simulation.py](surface/simulation.py)) holding, in the part's millimetres:
+- `pitch_mm`: the taxel size;
+- `xyz_mm` and `normal`: every taxel's centre and its outward normal, rows x columns x 3, with `null` where the mask keeps no taxel. Entry `[r][c]` is the readout's row `r + 1`, column `c + 1`, so a frame read off the real sensor and a simulated one line up entry for entry. Row 1 is the row furthest from the tails. On a curved face these are the curved positions, and each normal is that of the mesh facet its taxel lies on;
+- `face_xyz_mm`: the face's outline;
+- `source`: the part, the build id and the part mesh's SHA-256.
 
-RoboSimStudio loads it onto the robot hand whose finger is that part, and finds that hand by the mesh's SHA-256. Where to get it:
+RoboSimStudio loads it onto the robot hand whose finger is that part, which it finds by the part and the mesh's SHA-256, and refuses it on a robot whose hand does not carry the part. A file from here names no hand: the Library designs RoboSimStudio ships hold the same taxels with the hand written in, `mount`, the hand and the part's place on each of its two fingers (on the robosuite Franka hand, whose pad is a box, the face outline is that pad's rectangle). Files saved before 2026-11-28 are `rss-flexitac-sensor/v1` (a flat grid by its origin and steps); RoboSimStudio still reads them, except one whose taxels miss a flat grid by more than 1 mm: the curve is not in a v1 file, so save that sensor again. Where to get it:
 
 - **Gen by Surface:** *Simulation config JSON*, among a mapped build's downloads (`<build>-sim.json`).
 - **The Library:** each sensor's page links its *Simulation config (JSON)*, `static/library/sim/<id>.json`. `tools/library_sim.py` writes them from each sensor's fit; `--check` verifies them.
@@ -590,15 +590,21 @@ RoboSimStudio loads it onto the robot hand whose finger is that part, and finds 
 In RoboSimStudio, `sensor=` takes one of these, and leaving it out keeps the hand's default:
 
 ```text
-rss.flexitac()                                                  # the hand's default: its finger's 2 mm Library sensor
+rss.flexitac()                                                  # the hand's default: on most hands its finger's 2 mm Library sensor
 rss.flexitac(sensor="seeed-rebot-1mm")                          # a Library sensor RoboSimStudio ships, by id
 rss.flexitac(sensor="seeed-rebot-1mm.sim.json")                 # a file saved here: a simulation config, a taxel map or a fit
 rss.flexitac(sensor={"part": "seeed-rebot", "pitch_mm": 1.2})   # fitted on the spot with this checkout's code
+rss.flexitac(name="back", sensor="back-wall.sim.json")          # one more sensor on the same hand, read under its name
 ```
 
 - **What each form needs.** An id or a file needs nothing more. The dict needs this checkout at `FLEXITAC_GEN_ROOT`.
 - **Hands that take them.** RoboSimStudio carries the Library's Franka Hand, Robotiq 2F-85, I2RT YAM, Seeed reBot DevArm, AgileX Piper, xArm Gripper and WidowX 250 fingers, and the UMI Fin Ray.
-- **Flat sensors only.** The simulator lays the film flat. A sensor whose taxels miss a flat grid by more than 1 mm (the file's `flat_within_mm`) is refused, for example the HandUMI tips and the Dex3-1's dome.
+- **Flat and curved sensors.** The file holds a sensor on any face. RoboSimStudio lays a sensor whose taxels are within 1 mm of a flat grid as a flat film, and one further from flat as a curved film: each taxel where the file puts it, facing its own normal. A curved film is read on rigid objects. With deformable objects, or with a taxel size or grid set in the simulator (`pitch_mm=`, `rows=`), RoboSimStudio refuses it and says why.
+- **Rigid fingers.** A sensor file goes on a hand's rigid fingers. RoboSimStudio's soft fingers carry their own film and take no file.
+- **Which file to load.** The simulation config holds the sensor whole, on a flat face or a curved one. A taxel map (`<build>.taxels.json`) states every taxel too, without the face's outline. A fit holds the face unrolled flat: RoboSimStudio takes one for a face within 1 mm of flat and refuses it beyond, so load the simulation config of a curved sensor.
+- **Several sensors on one hand.** A file is one sensor on one face. A finger with sensors on more than one face takes one file for each, each its own `rss.flexitac(name=..., sensor=...)`, read under its name. The hand keeps one grip.
+- **Which end row 1 is at.** Row 1 is at the end of the face opposite the base edge. For row 1 at the fingertip, pick the base edge at the finger's root end (*Base edge* on the page, `base` in a request). On a hand that draws the part, RoboSimStudio puts each taxel where the file says and turns nothing round, so a sensor designed the other way has row 1 at the finger's root there too, and a recording states the end, as `row_0`. The robosuite Franka hand is laid by a rule, row 1 at its pad's tip, and refuses a sensor whose rows run another way than the Library's Franka Hand sensors.
+- **Parts with no hand yet.** The Library's sensors more than 1 mm from flat (12 of its 102) are on the HandUMI tips of the ARX X5, the MakerMods Metal Arm and the Trossen WidowX AI, and on the Unitree Dex3-1's fingertip. RoboSimStudio has no hand that carries those parts, so their files are refused there, as any sensor is on a robot whose hand does not carry its part.
 
 ## Tests and checks
 

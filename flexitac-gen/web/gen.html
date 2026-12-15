@@ -3,17 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FlexiTac-Gen</title>
+    <title>Gen by Surface · FlexiTac-Gen</title>
     <!-- Light, or dark once the visitor turns it on (web/theme.js): set on <html> here, before the style sheets and
          without defer, so the first paint is already in the visitor's look. -->
     <script src="static/theme.js"></script>
     <link rel="stylesheet" href="static/styles.css" />
     <link rel="stylesheet" href="static/theme.css" />
+    <link rel="icon" href="static/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
     <header class="masthead">
       <div class="masthead-title">
-        <h1>FlexiTac-Gen</h1>
+        <h1><svg class="masthead-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect class="masthead-mark-plate" x="2.5" y="2.5" width="35" height="35" rx="7" fill="#18181a"/><path d="M13 9v22M20 9v22M27 9v22" stroke="#9a9a9e" stroke-width="2.4" stroke-linecap="round"/><path d="M9 15.5h22M9 24.5h22" stroke="#f2f2ef" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="24.5" r="3.6" fill="#e59a55"/></svg>FlexiTac-Gen</h1>
         <p class="masthead-tagline">A customizer for <a href="https://arxiv.org/abs/2604.28156" target="_blank" rel="noopener noreferrer">FlexiTac</a> sensors.
           For assembly instructions and applications, see the <a href="https://flexitac.github.io/" target="_blank" rel="noopener noreferrer">FlexiTac website</a>.</p>
       </div>
@@ -52,7 +54,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="main">
       <!-- The order of work in Gen by Surface (the user's requests of 2026-10-30; three steps since 2026-11-02: a model in,
            the sensor generated at once, the Gerbers out): the page's left column, in sight from top to bottom; each step
            scrolls to its part on the right.  main.js renderGuide marks each step done or next and the one in view. -->
@@ -122,6 +124,8 @@
         </div>
 
         <button id="generate" class="primary" type="submit">Generate &amp; validate</button>
+        <!-- The form column stays in sight beside the results (UI review 2026-12-14, 5.3): this scrolls to the Downloads. -->
+        <button type="button" class="to-downloads" id="toDownloads">Downloads ↓</button>
 
         <details class="customize" id="formCustomize">
           <summary>Advanced Customization</summary>
@@ -275,11 +279,15 @@
                    A click on a surface selects it, a click on a selected one deselects it (no Add / Subtract).  The two click
                    tools numbered 1 and 2 and Edit border marked Optional (the user's request of 2026-11-17: the order of work
                    in the menu); the numbers and the word are for the eye (aria-hidden), the controls' names as before. -->
+              <!-- On a narrow screen (the review of 2026-12-14, D8: the tools and the camera had covered the part) each folds
+                   into one button that opens it (main.js wireFolds); hidden on wider screens, where nothing changes. -->
+              <button type="button" class="cad-fold cad-fold-tools" id="cadToolsFold" aria-expanded="false" aria-controls="cadViewTools">Tools</button>
+              <button type="button" class="cad-fold cad-fold-views" id="cadViewsFold" aria-expanded="false" aria-controls="cadViews">Camera</button>
               <div class="cad-view-tools" id="cadViewTools">
                 <fieldset class="cad-tools" id="cadTools">
                   <legend>Click on the part</legend>
                   <label title="Click a surface to select it (it grows over the face's facets); click a selected surface to deselect it"><input type="radio" name="cadTool" value="grow" checked /><span><span class="cad-tool-no" aria-hidden="true">1</span>Select a surface</span></label>
-                  <label title="Click a side of the selection's outline: the tails leave the sensor there"><input type="radio" name="cadTool" value="edge" /><span><span class="cad-tool-no" aria-hidden="true">2</span>Base edge</span></label>
+                  <label title="Click a side of the selection's outline: the tails leave the sensor there"><input type="radio" name="cadTool" value="edge" /><span><span class="cad-tool-no" aria-hidden="true">2</span>Base edge<span class="cad-tool-edge" id="cadToolEdge" aria-hidden="true" hidden></span></span></label>
                 </fieldset>
                 <button type="button" class="cad-edit-border" id="cadEditBorder" aria-pressed="false" aria-controls="cadBorderBar" disabled><span class="cad-edit-border-name">Edit border</span><span class="cad-tool-optional" aria-hidden="true">Optional</span></button>
                 <button type="button" class="cad-undo" id="cadUndo" disabled>Undo</button>
@@ -287,8 +295,8 @@
                 <button type="button" class="cad-remove" id="cadRemove" title="Take the model off the view (its selection, border and proposals too)" disabled>Remove model</button>
               </div>
               <!-- The camera, in the 3D view's window at its top right (the user's request of 2026-10-30: a row saved). -->
-              <div class="cad-views" role="group" aria-label="Camera">
-                <button type="button" data-cad-view="iso">Fit</button>
+              <div class="cad-views" id="cadViews" role="group" aria-label="Camera">
+                <button type="button" data-cad-view="iso">All</button>
                 <button type="button" data-cad-view="selection">Selection</button>
                 <button type="button" data-cad-view="-x">−X</button><button type="button" data-cad-view="+x">+X</button>
                 <button type="button" data-cad-view="-y">−Y</button><button type="button" data-cad-view="+y">+Y</button>
@@ -309,7 +317,7 @@
               <!-- The view's help: hidden (the user's request of 2026-11-06, "这行小字也去掉,可以缩减一行": no row of its own), still
                    the view's description (aria-describedby); shown while the border is edited, whose keys it alone gives
                    (main.js setEditing). -->
-              <p class="cad-help" id="cadHelp" hidden>Drag: rotate · right-drag or arrow keys: pan · wheel: zoom · click a surface to select it, click it again to deselect it.</p>
+              <p class="cad-help" id="cadHelp" hidden>Drag: rotate · right-drag or arrow keys: pan · Ctrl or ⌘ + wheel: zoom · click a surface to select it, click it again to deselect it.</p>
               <!-- One step (the user's requests of 2026-11-02): Generate sensor alone under the view (main.js oneStep: fit
                    when needed, then the chosen proposal generated and mapped; its title says what the sensor is or what to
                    do next, renderQuick).  The default part's sensor is generated at once; a model loaded (a file, a sample)
@@ -329,7 +337,7 @@
                fit, the proposals, Generate and the checks on the part; their own folds inside as before.  Open, a click
                on the part toggles a surface (folded, it selects that face alone). -->
           <details class="cad-customize" id="cadCustomize">
-            <summary>Advanced Customization <span class="hint">base edge, resolution, proposals, Generate and the checks on the part</span></summary>
+            <summary>Advanced Customization <span class="hint" id="cadCustomizeHint">pitch 2 mm · tails 20 mm · base edge auto</span></summary>
             <!-- The base edge, under the 3D view and across it (the user's request of 2026-10-30): main.js renderSides. -->
               <div class="cad-base" aria-labelledby="cadStepBase">
                 <h3 class="cad-base-title" id="cadStepBase">Base edge <span class="hint">the tails leave across it: pick it here or click it on the part</span></h3>
@@ -369,7 +377,7 @@
                     <div class="cad-field"><label for="cadRouting">Fan-out traces (width / gap)</label>
                       <select id="cadRouting" data-option="routing"><option value="auto">Auto</option><option value="default">0.127 / 0.127 mm</option><option value="tight">0.1016 / 0.1016 mm</option></select></div>
                     <div class="cad-field"><label for="cadRotation">Board rotation</label>
-                      <select id="cadRotation" data-option="rotation" title="Auto turns the boards up to 30 degrees against the base edge when that fits more."><option value="auto">Auto (up to ±30°)</option><option value="none">None (square)</option></select></div>
+                      <select id="cadRotation" data-option="rotation" title="Auto turns the boards up to 30 degrees against the base edge when that fits more."><option value="none">None (square)</option><option value="auto">Auto (up to ±30°)</option></select></div>
                     <div class="cad-field"><label for="cadRoles">Role mapping</label>
                       <select id="cadRoles" data-option="role_mapping"><option value="auto">Auto (try both)</option><option value="rows_top">Row FPC on top</option><option value="columns_top">Column FPC on top</option></select></div>
                     <div class="cad-field"><label for="cadContainment">Containment</label>
@@ -452,7 +460,7 @@
                   <button type="button" id="cadSaveWrap" disabled>Wrap template SVG</button>
                   <button type="button" id="cadSaveSim" disabled title="For simulation: the sensor as RoboSimStudio loads it, rss.flexitac(sensor=&quot;&lt;this file&gt;&quot;), on the robot hand whose finger is this part">Simulation config JSON</button>
                 </div>
-                <p class="hint" id="cadSimNote">Simulation config: the sensor for simulation (<code>rss-flexitac-sensor/v1</code>), loaded by RoboSimStudio as <code>rss.flexitac(sensor="&lt;this file&gt;")</code> on the robot hand that carries this part.</p>
+                <p class="hint" id="cadSimNote">Simulation config: the sensor for simulation (<code>rss-flexitac-sensor/v2</code>: every taxel's position and normal on the part, flat or curved), loaded by RoboSimStudio as <code>rss.flexitac(sensor="&lt;this file&gt;")</code> on the robot hand that carries this part.</p>
               </div>
             </section>
           </div>
@@ -483,15 +491,14 @@
         </section>
         <section class="summary" id="summary" aria-label="Validation summary" aria-live="polite" hidden></section>
 
-        <!-- app.js setLook: the board previews and the stacked view's look (body[data-look]; styles.css "Looks"). -->
-        <div class="look-bar" role="group" aria-label="Look of the board previews">
-          <span>Look</span>
-          <button type="button" data-look="photo" aria-pressed="true">Photo</button>
-          <button type="button" data-look="diagram" aria-pressed="false">Diagram</button>
-        </div>
         <section class="previews" aria-label="Independent FPC previews">
           <article class="board-card look-scope" id="rowCard" aria-labelledby="rowTitle">
-            <header><h2 id="rowTitle">Row FPC</h2><span id="rowMeta"></span></header>
+            <!-- app.js setLook: the board previews and the stacked view's look (body[data-look]; styles.css "Looks"), in the
+                 first board card's title row (UI review 2026-12-14, 5.7: no row of its own). -->
+            <header><h2 id="rowTitle">Row FPC</h2><span id="rowMeta"></span><div class="look-bar" role="group" aria-label="Look of the board previews">
+                <button type="button" data-look="photo" aria-pressed="true">Photo</button>
+                <button type="button" data-look="diagram" aria-pressed="false">Diagram</button>
+              </div></header>
             <div class="canvas-wrap">
               <!-- The view's controls in its frame, top left in one row (the user's request of 2026-11-06: "把button做进
                    示意图框里面放在左侧排列 更简洁; 同时字可以更简略; 而且可以统一, 3d view/2d view"): the two views, 3D view first
@@ -592,13 +599,19 @@
           </div>
           <!-- The other files, folded (2026-11-02). -->
           <details class="more-files" id="moreFiles">
-            <summary>More files <span class="hint">EasyEDA Pro projects, the review bundle, the design, layout and manifest</span></summary>
+            <summary>More files <span class="hint">EasyEDA Pro projects, the review bundle, the design, layout and manifest<span class="cad-also">, the placement, taxel maps, wrap template and simulation config</span></span></summary>
             <div class="download-actions">
               <button type="button" data-export="easyeda-pro" disabled title="Native EasyEDA Pro projects (.epro2), one per board, with README_EASYEDA.txt">EasyEDA Pro projects ZIP</button>
               <button type="button" data-export="project" disabled>Project review ZIP</button>
               <button type="button" data-download="design" disabled>Design JSON</button>
               <button type="button" data-download="layout" disabled>Derived layout JSON</button>
               <button type="button" data-download="manifest" disabled>Build manifest</button>
+              <!-- Gen by Surface only: Advanced Customization's five saves again, each its twin (main.js renderDownloads). -->
+              <button type="button" data-cad-save="cadSavePlacement" disabled>Placement JSON</button>
+              <button type="button" data-cad-save="cadSaveMap" disabled>Taxel map JSON</button>
+              <button type="button" data-cad-save="cadSaveCsv" disabled>Taxel map CSV</button>
+              <button type="button" data-cad-save="cadSaveWrap" disabled>Wrap template SVG</button>
+              <button type="button" data-cad-save="cadSaveSim" disabled>Simulation config JSON</button>
             </div>
           </details>
           <!-- Ordering and fabrication (the user's request of 2026-11-17, "gen也加入reading board"): the FlexiTac
@@ -607,12 +620,16 @@
                (web/boards.js tailsBoard; app.js showBoard: the form's rows, columns and connector pins, so it follows every
                change of the design). -->
           <dl class="order-board" id="orderBoard">
-            <div><dt>Ordering and fabrication</dt><dd><a href="https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db" target="_blank" rel="noopener noreferrer">FlexiTac fabrication guide</a></dd></div>
-            <div><dt>Reading board</dt><dd id="readingBoard"></dd></div>
+            <!-- Order settings (UI review 2026-12-14, recommendation 2): the profile's order options on one line, out of
+                 the fold, from /api/default profile.order_requirements (the entries of ORDER_NOTES.txt; app.js
+                 renderOrderRequirements), and a Copy button; their reasons stay in "Why these settings". -->
+            <div><dt id="orderLabel">Order settings</dt><dd class="order-settings"><span id="orderSettings"></span><button type="button" class="order-copy" id="orderCopy" disabled>Copy</button><button type="button" class="order-lang" id="orderLang" lang="zh-Hans" hidden>中文</button><small class="order-upload" id="orderUpload">Upload each ZIP as its own design, then compare JLCPCB's preview with the drawings above.</small></dd></div>
+            <div><dt>Ordering and fabrication</dt><dd><a href="https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv" target="_blank" rel="noopener noreferrer">FlexiTac fabrication guide</a>&nbsp;· <a href="https://flexitac.github.io/doc/get-started/customize/#order" target="_blank" rel="noopener noreferrer">How to order, build and read it</a></dd></div>
+            <div><dt>Reading board</dt><dd><span id="readingBoard"></span><small class="board-sockets" id="boardSockets"></small></dd></div>
           </dl>
           <details class="manufacturing-note" id="manufacturingNote">
-            <summary>Ordering notes</summary>
-            <p>Gerber ZIPs are deterministic Direct Gerber / JLC review candidates: upload top and bottom separately, then verify the outline, the coverlay openings and the PI stiffener listed under Standardized manufacturing. They are not EasyEDA-native exports and are not production approval. The EasyEDA Pro projects ZIP holds one native .epro2 project per board: import it into EasyEDA Pro (pro.easyeda.com, File &gt; Import &gt; EasyEDA/JLCEDA (Professional)), check FPC mode, the stiffener and DRC there, and let EasyEDA write the Gerbers and the order (README_EASYEDA.txt). Every file name starts with the build id. The design and layout JSON downloads are readable copies of the shown build; the project review ZIP carries their canonical, byte-stable versions.</p>
+            <summary>Why these settings</summary>
+            <p>Gerber ZIPs are deterministic Direct Gerber / JLC review candidates: upload top and bottom separately, then verify the outline, the coverlay openings and the PI stiffener listed under Standardized manufacturing. They are not EasyEDA-native exports. The EasyEDA Pro projects ZIP holds one native .epro2 project per board: import it into EasyEDA Pro (pro.easyeda.com, File &gt; Import &gt; EasyEDA/JLCEDA (Professional)), check FPC mode, the stiffener and DRC there, and let EasyEDA write the Gerbers and the order (README_EASYEDA.txt). Every file name starts with the build id. The design and layout JSON downloads are readable copies of the shown build; the project review ZIP carries their canonical, byte-stable versions.</p>
             <!-- Rendered from /api/default profile.order_requirements, the entries of ORDER_NOTES.txt in every ZIP. -->
             <section class="order-note" aria-labelledby="orderOptionsTitle">
               <h3 id="orderOptionsTitle">Order both boards with</h3>

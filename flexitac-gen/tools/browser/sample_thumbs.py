@@ -16,10 +16,14 @@ cad_checks.py), for each sample in samples.json's order:
    unit: a Library part's entries.json record) is parsed by stl.js, turned so that its thumb.view's dir (toward the
    camera, in the mesh's axes) faces the camera and its up is the picture's up, shown with no facet hidden and framed
    by the view's lookAt (the part's bounding sphere);
-3. the view is screenshot, the part's drawn pixels found (more than 6 sRGB levels off the background), cropped with
-   MARGIN of the larger side around them, padded with the background to THUMB's aspect, scaled (Lanczos) to THUMB and
-   written by Pillow as lossy WebP (QUALITY, method 6).
-The thumbnails are drawn on the 3D view's grey, a lightbox like the view itself in the dark scheme too (web/theme.css).
+3. the view is screenshot twice, on the 3D view's #f5f5f7 and on black (the viewer reads its ground from its host, so
+   the tool sets the host's and says the look changed), and the two give the part alone: a pixel's opacity is one less
+   the part of the grounds' difference left in it, its colour the black one's over that opacity; the part's drawn
+   pixels found (more than 6 sRGB levels off the grey), cropped with MARGIN of the larger side around them, padded
+   with nothing to THUMB's aspect, scaled (Lanczos, on premultiplied colour) to THUMB and written by Pillow as WebP
+   with its opacity (QUALITY, method 6).
+The thumbnails have no ground of their own: the tile gives the 3D view's, the grey in the light look and the dark
+stage's in the dark one (web/theme.css's .sample img), as the view itself draws the part there.
 The same code gives the same bytes on the same Chromium and Pillow: --check draws again and compares each file, writing
 nothing.  About 1 s a sample.  Needs Playwright and Pillow (the checks' environment).
 """
@@ -42,6 +46,8 @@ THUMB = (240, 110)
 MARGIN = 0.06
 QUALITY = 82
 BACKGROUND = (0xF5, 0xF5, 0xF7)
+# The two grounds a part is drawn on (the view's own, then black): their difference is what shows through the part.
+GROUNDS = ("#f5f5f7", "#000000")
 PAGE = "/__sample_thumbs.html"
 # The drawing page: the page's own viewer in a box of RENDER_CSS, show() drawing one mesh turned to its view.
 HTML = """<!doctype html><html><head><meta charset="utf-8"><title>sample thumbnails</title>
@@ -76,6 +82,12 @@ window.show = async ([url, scale, view]) => {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   return {facets: parsed.facets, info: viewer.info()};
 };
+// The view on another ground: the viewer reads its host's background when the page's look changes.
+window.ground = async colour => {
+  document.getElementById("host").style.background = colour;
+  document.documentElement.dataset.theme = colour;
+  for (let i = 0; i < 4; i += 1) await new Promise(resolve => requestAnimationFrame(resolve));
+};
 window.thumbsReady = true;
 </script></body></html>""" % RENDER_CSS
 
@@ -97,12 +109,38 @@ def mesh_of(sample: dict, entries: dict) -> tuple:
     return f"static/library/{part['mesh']['file']}", 1000 if part["mesh"]["unit"] == "m" else 1
 
 
-def encode(png: bytes) -> bytes:
-    """The thumbnail (WebP) of one screenshot: the drawn part cropped, padded to THUMB's aspect and scaled."""
+def cut_out(light, dark):
+    """The part alone (RGBA) of its picture on BACKGROUND and its picture on black."""
+
+    from PIL import Image
+
+    width, height = light.size
+    a, b = light.tobytes(), dark.tobytes()
+    out = bytearray(width * height * 4)
+    span = sum(BACKGROUND)
+    for i in range(width * height):
+        r, g, bl = b[3 * i], b[3 * i + 1], b[3 * i + 2]
+        through = (a[3 * i] - r) + (a[3 * i + 1] - g) + (a[3 * i + 2] - bl)
+        alpha = min(1.0, max(0.0, 1.0 - through / span))
+        if alpha <= 0.0:
+            continue
+        out[4 * i] = min(255, round(r / alpha))
+        out[4 * i + 1] = min(255, round(g / alpha))
+        out[4 * i + 2] = min(255, round(bl / alpha))
+        out[4 * i + 3] = round(255 * alpha)
+    return Image.frombytes("RGBA", (width, height), bytes(out))
+
+
+def encode(png: bytes, png_on_black: bytes) -> bytes:
+    """The thumbnail (WebP) of one part's two screenshots: the drawn part cut out, cropped, padded to THUMB's aspect
+    and scaled."""
 
     from PIL import Image, ImageChops
 
     image = Image.open(io.BytesIO(png)).convert("RGB")
+    dark = Image.open(io.BytesIO(png_on_black)).convert("RGB")
+    if dark.size != image.size or dark.getpixel((0, 0)) != (0, 0, 0) or image.getpixel((0, 0)) != BACKGROUND:
+        raise ThumbError(f"the two grounds were not drawn ({image.getpixel((0, 0))}, {dark.getpixel((0, 0))})")
     plain = Image.new("RGB", image.size, BACKGROUND)
     difference = ImageChops.difference(image, plain).convert("L").point(lambda value: 255 if value > 6 else 0)
     box = difference.getbbox()
@@ -117,8 +155,8 @@ def encode(png: bytes) -> bytes:
     out_h = out_w / aspect
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     left, top = round(cx - out_w / 2), round(cy - out_h / 2)
-    canvas = Image.new("RGB", (round(out_w), round(out_h)), BACKGROUND)
-    canvas.paste(image.crop((max(0, left), max(0, top), min(image.size[0], left + round(out_w)), min(image.size[1], top + round(out_h)))),
+    canvas = Image.new("RGBA", (round(out_w), round(out_h)), (0, 0, 0, 0))
+    canvas.paste(cut_out(image, dark).crop((max(0, left), max(0, top), min(image.size[0], left + round(out_w)), min(image.size[1], top + round(out_h)))),
                  (max(0, -left), max(0, -top)))
     thumb = canvas.resize(THUMB, Image.LANCZOS)
     buffer = io.BytesIO()
@@ -154,7 +192,11 @@ def draw(port: int, chosen: list) -> dict:
             drawn = page.evaluate("(args) => show(args)", [url, scale, sample["thumb"]["view"]])
             if not drawn["facets"]:
                 raise ThumbError(f"{sample['id']}: no facet drawn")
-            out[sample["id"]] = encode(page.locator("#host").screenshot())
+            shots = []
+            for colour in GROUNDS:
+                page.evaluate("(colour) => ground(colour)", colour)
+                shots.append(page.locator("#host").screenshot())
+            out[sample["id"]] = encode(*shots)
         browser.close()
     if errors:
         raise ThumbError(f"console errors or warnings: {errors[:3]}")
@@ -164,10 +206,14 @@ def draw(port: int, chosen: list) -> dict:
 def sheet(files: dict, path: Path) -> None:
     from PIL import Image
 
-    images = [Image.open(io.BytesIO(data)).convert("RGB") for data in files.values()]
-    board = Image.new("RGB", (2 * THUMB[0] + 30, (len(images) + 1) // 2 * (THUMB[1] + 10) + 10), "white")
+    # Each thumbnail twice, on the two grounds the tiles give it (the light look's and the dark stage's).
+    images = [Image.open(io.BytesIO(data)).convert("RGBA") for data in files.values()]
+    board = Image.new("RGB", (2 * THUMB[0] + 30, len(images) * (THUMB[1] + 10) + 10), "white")
     for index, image in enumerate(images):
-        board.paste(image, (10 + (index % 2) * (THUMB[0] + 10), 10 + (index // 2) * (THUMB[1] + 10)))
+        for column, ground in enumerate((BACKGROUND, (0x2B, 0x2B, 0x2F))):
+            tile = Image.new("RGBA", THUMB, ground + (255,))
+            tile.alpha_composite(image)
+            board.paste(tile.convert("RGB"), (10 + column * (THUMB[0] + 10), 10 + index * (THUMB[1] + 10)))
     board.save(path)
 
 

@@ -249,7 +249,7 @@ def _json_file(path: Path) -> Any:
 
 
 def _surface_export(header: dict[str, Any], data: bytes, result: dict[str, Any], rank: int, directory: Path) -> tuple[int, dict[str, Any]]:
-    from surface import place
+    from surface import place, simulation
 
     proposals = result["proposals"]
     if not 1 <= rank <= len(proposals):
@@ -271,7 +271,7 @@ def _surface_export(header: dict[str, Any], data: bytes, result: dict[str, Any],
         }
         if "simulation" in mapped:
             # For simulation (surface.simulation): RoboSimStudio loads it as rss.flexitac(sensor="<this file>").
-            documents["simulation"] = (f"{stem}.sim.json", json.dumps(mapped["simulation"], indent=2))
+            documents["simulation"] = (f"{stem}.sim.json", simulation.dumps(mapped["simulation"]).rstrip("\n"))
         for key, (filename, text) in documents.items():
             path = directory / filename
             path.write_text(text + "\n", encoding="utf-8")

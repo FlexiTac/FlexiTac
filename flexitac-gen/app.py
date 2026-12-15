@@ -120,7 +120,7 @@ EASYEDA_ROUTES = {"/api/export/easyeda-pro": "easyeda_pro_zip"}
 # 3D view (web/library/art/<id>.json.gz) goes out as the gzip it is (mimetypes calls it
 # JSON), with no Content-Encoding, as GitHub Pages sends it; the page inflates it.
 STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".gz": "application/gzip",
-                ".webp": "image/webp"}
+                ".webp": "image/webp", ".svg": "image/svg+xml"}
 SURFACE_ROUTES = {
     "/api/surface/inspect": surface_api.inspect,
     "/api/surface/select": surface_api.select_surface,

@@ -123,7 +123,8 @@
     Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
     return node;
   }
-  const fmt1 = value => Number(value).toFixed(1);
+  // A length to a tenth, no trailing zero ('25', '17.8': one notation, the review of 2026-12-14).
+  const fmt1 = value => String(Number(Number(value).toFixed(1)));
   const size = variant => `${variant.rows} × ${variant.columns}`;
   const fieldText = variant => `${fmt1(variant.field_mm[0])} × ${fmt1(variant.field_mm[1])} mm`;
   // A number and its "mm" on one line (a no-break space): a heading never breaks "A 2 / mm sensor" (the review of 2026-11-05).
@@ -148,9 +149,12 @@
     // dot never starting a line (a no-break space before it, as the detail line's: the review of 2026-11-17); or none
     // past 32 lines on a side.  A sensor's window and the showcase's (its own row there, the review of 2026-11-17).
     const size = board && `ZIP, ${bytesText(board.bytes)}`;
+    // Under the 32 x 32 board, its state in one line (UI review 2026-12-14, D6): a second value in the row.
+    const note = board ? HARDWARE.stateNote(board) : "";
     return el("div", {}, el("dt", {}, "Reading board"), el("dd", {className: "lib-board"}, board ? [el("span", {}, board.label), "\u00a0· ",
       el("a", {href: HARDWARE.href(board), download: board.file, "data-board": board.id, "aria-label": `Reading board ${board.label}, ${size}`}, size), "\u00a0· ",
-      el("a", {href: HARDWARE.NOTICE, target: "_blank", rel: "noopener"}, LICENCE)] : "none (more than 32 lines)"));
+      el("a", {href: HARDWARE.NOTICE, target: "_blank", rel: "noopener"}, LICENCE)] : "none (more than 32 lines)"),
+      note ? el("dd", {className: "lib-board-note"}, note) : null);
   }
   function orderFacts(rows, columns) {
     // A sensor's "Ordering and fabrication" and "Reading board" (the user's request of 2026-11-17, in place of the Reader
@@ -159,7 +163,8 @@
     if (!HARDWARE) return null;
     return el("dl", {className: "lib-order"},
       el("div", {}, el("dt", {}, "Ordering and fabrication"),
-        el("dd", {}, el("a", {href: HARDWARE.GUIDE, target: "_blank", rel: "noopener noreferrer"}, "FlexiTac fabrication guide"))),
+        el("dd", {}, el("a", {href: HARDWARE.GUIDE, target: "_blank", rel: "noopener noreferrer"}, "FlexiTac fabrication guide"), "\u00a0· ",
+          el("a", {href: HARDWARE.ORDER_DOCS, target: "_blank", rel: "noopener noreferrer"}, "How to order, build and read it"))),
       boardRow(HARDWARE.readingBoard(rows, columns)));
   }
   async function json(url) {
@@ -267,12 +272,21 @@
 
   // -- the grid: the grippers' cards, then the UMI finger's shelf ----------------------------------------------------
 
-  // A part's pitches' range, fine to coarse ('1 to 3 mm', '1 to 2.5 mm'; one pitch: '2 mm').
-  function pitchRange(part) {
-    const pitches = part.variants.map(id => state.index.variants[id].pitch_mm);
-    const [low, high] = [Math.min(...pitches), Math.max(...pitches)];
-    return low === high ? `${low} mm` : `${low} to ${high} mm`;
-  }
+  // A card's lines (the UI review of 2026-12-14, 7.2: the page had no "SO-101", no "LeRobot", no "Panda").  Its second
+  // line the part's maker from entries.json, short (no parenthesis; the LeFlexiTac's the arm it is for, "LeRobot
+  // SO-101"), a hand's (its picture's "open hand") followed by " · hand"; its third what its page picks and the range,
+  // '<pick> · <low>–<high> mm' (one value: '2 mm'), the range never broken, the line free to wrap on a phone's card.
+  const SHORT_MAKERS = {"Carnegie Mellon University": "CMU", "Toyota Motor Corporation": "Toyota"};
+  const makerOf = part => {
+    const maker = part.maker.replace(/ \([^)]*\)/g, "");
+    const hand = /\bopen hand\b/.test(state.index.variants[part.default].image?.alt || "");
+    return `${SHORT_MAKERS[maker] || maker}${hand ? "\u00a0· hand" : ""}`;
+  };
+  const span = values => {
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    return low === high ? `${low}\u00a0mm` : `${low}–${high}\u00a0mm`;
+  };
+  const pickLine = (pick, values) => el("span", {className: "lib-card-line"}, `${pick}\u00a0· `, el("span", {className: "lib-card-range"}, span(values)));
 
   function gripperCard(partId, shelved = false) {
     // A gripper's one card in the grippers' section (the user's request of 2026-11-06: each gripper but the UMI finger
@@ -286,28 +300,37 @@
     // four cards: "后面这三种不是重复了吗，在第一个umi 1mm点进去，config就可以选择毫米数量") is the same card named by its
     // shape ('Straight finger', the part's card), no id: its place is its shelf's.  (Called with one argument where a
     // gripper's: map()'s index as ``shelved`` had taken every gripper's card but the first's id.)
+    // Since the UI review of 2026-12-14 (7.2) its lines its maker and 'Pick your pitch · 1–3 mm' (a shelved part's own
+    // card the finger its shape is: 'Soft fin-ray finger').
     const part = state.index.parts[partId];
-    const lines = [pitchRange(part), "Pick your pitch"];
+    const pitches = part.variants.map(id => state.index.variants[id].pitch_mm);
+    const lines = [shelved ? capital(part.finger) : makerOf(part), `Pick your pitch · ${span(pitches).replace("\u00a0", " ")}`];
     const name = shelved ? part.card || part.title : part.title;
     return el("a", {className: "lib-card", id: shelved ? null : `gripper-${partId}`, href: `#${part.default}`, "data-variant": part.default, "data-part": partId,
-      "aria-label": `${shelved ? `${part.title}, ${name}` : part.title}: ${lines.join(", ").toLowerCase()}`},
+      "aria-label": `${shelved ? `${part.title}, ${name}` : part.title}: ${lines.join(", ")}`},
       slot(state.index.variants[part.default], "card"),
       el("span", {className: "lib-card-text"},
         el("span", {className: "lib-card-name"}, whole(name)),
-        lines.map(line => el("span", {className: "lib-card-line"}, keep(line)))));
+        el("span", {className: "lib-card-line"}, lines[0]),
+        pickLine("Pick your pitch", pitches)));
   }
 
   function shapeCard(familyId, shape) {
     // A card of a family on its shelf (one finger shape, 2026-11-16): the picture of the sensor its page opens on, its
     // title and its two lines as a gripper's card has ('5.8 to 21.8 mm', 'Pick your tip width'), a jump to that
     // sensor's page; its label for a screen reader names the gripper too.
+    // Since the UI review of 2026-12-14 (7.2) its range beside what its page picks, 'Pick your tip width · 5.8–21.8 mm',
+    // and the line that frees what the shape is, its taper's length ('75 mm taper'; a single tip: '2 mm tip · 2 mm pitch').
     const shelfPart = state.index.parts[state.index.families[familyId].shelf];
+    const tips = (shape.axes.find(axis => axis.key === "tip_mm")?.choices || []).map(choice => Number(choice.value));
+    const what = shape.h_mm ? `${shape.h_mm} mm taper` : shape.lines[0];
+    const last = tips.length > 1 ? pickLine(shape.lines[1], tips) : el("span", {className: "lib-card-line"}, keep(shape.lines.join("\u00a0· ")));
     return el("a", {className: "lib-card", href: `#${shape.default}`, "data-variant": shape.default, "data-family": familyId, "data-card": shape.key,
-      "aria-label": `${shelfPart.title}, ${shape.title}: ${shape.lines.join(", ").toLowerCase()}`},
+      "aria-label": `${shelfPart.title}, ${shape.title}: ${what}, ${last.textContent.replace(/\u00a0/g, " ")}`},
       slot(state.index.variants[shape.default], "card"),
       el("span", {className: "lib-card-text"},
         el("span", {className: "lib-card-name"}, shape.title),
-        shape.lines.map(line => el("span", {className: "lib-card-line"}, keep(line)))));
+        el("span", {className: "lib-card-line"}, keep(what)), last));
   }
 
   // A shelf's or a section's heading: its bold half and its grey half, in one wording ('<Title>. <the rest>.').
@@ -356,6 +379,20 @@
       el("div", {className: "lib-cards"}, parts.map(part => gripperCard(part))));
   }
 
+  function ownShelf() {
+    // The last shelf (the UI review of 2026-12-14, 7.3: a visitor with a gripper of their own, or after a flat pad, found
+    // no way to the generator here but the showcase's Design your own): its heading in the shelves' wording, then the two
+    // ways, each a link with a small drawing (library.css), its name, one line and where it goes.
+    const way = (kind, href, name, line, go) => el("a", {className: `lib-own lib-own-${kind}`, href},
+      el("span", {className: "lib-own-pic", "aria-hidden": "true"}),
+      el("span", {className: "lib-own-text"}, el("span", {className: "lib-own-name"}, name), el("span", {className: "lib-own-line"}, line)),
+      el("span", {className: "lib-own-go"}, go));
+    return el("section", {className: "lib-own-shelf", id: "own", "aria-labelledby": "own-title"}, heading("own", "Your own.", "Any gripper, or a flat pad."),
+      el("div", {className: "lib-own-row"},
+        way("gripper", "gen.html", "Your gripper", "Load its STL, click the face, generate", "Gen by Surface"),
+        way("pad", "gen.html#rect", "A flat pad", "Type rows, columns and pitch", "Rectangular")));
+  }
+
   function showcaseOf(data) {
     // showcase.json as the page uses it, or null when it is not the showcase's document: its id (the page's address),
     // and an entry that slot(), gallery() and the 3D view take as they take a sensor's variant (its pictures; no build;
@@ -400,7 +437,7 @@
     $("libShelves").replaceChildren(
       ...(state.showcase ? [showcaseCard()] : []),
       ...(parts.length ? [grippers(parts)] : []),
-      ...shelvedParts().map(part => shelf(part, familiesOf(part))));
+      ...shelvedParts().map(part => shelf(part, familiesOf(part))), ownShelf());
     // The card that opens a sensor's page: Back comes back to it (the showcase's: its Details, its picture's link or not).
     $("libShelves").addEventListener("click", event => {
       const opener = event.target.closest("a.lib-card, .lib-showcase");
@@ -459,24 +496,31 @@
     const home = homeOf(id);
     // Its title its gripper's and, a family's sensor, its card's shape ('UMI Fin-Ray Gripper, concave arc tip'; the
     // review of 2026-11-16: every tip's part is 'UMI Fin-Ray Gripper, tapered tip', so a shape's page did not name it).
-    const title = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;
+    const named = shape ? `${index.parts[home].title}, ${shape.title.toLowerCase()}` : part.title;
     const controls = shape ? familyControls(shape, id)
-      : [segments("Pitch", "libPitch", part.variants.map(other => [other, `${index.variants[other].pitch_mm} mm`, other]), id)];
+      // Each pitch over the taxels it gives ('2 mm' over '165 taxels': the review of 2026-12-14, 7.4).
+      : [segments("Pitch", "libPitch", part.variants.map(other => [other, [`${index.variants[other].pitch_mm} mm`,
+        el("small", {}, `${index.variants[other].taxels} taxels`)], other]), id)];
     // The tapered tips' own fact: the shape and the width at the tip, over the card's taper height.
     const chosen = shape ? chosenOf(shape, id) : [];
     const picked = shape ? Object.fromEntries(shape.axes.map((axis, k) => [axis.key, axis.choices.find(item => item.value === chosen[k])])) : {};
+    // The title names the variant too: its pitch, a tip's shape (where the card has more than one) and its width ('WidowX
+    // 250, 2 mm', 'UMI Fin-Ray Gripper, short taper, convex arc, 5.8 mm': the review of 2026-12-14, 7.4).
+    const title = [named, ...(shape ? [shape.axes.find(axis => axis.key === "shape")?.choices.length > 1 ? picked.shape?.label.toLowerCase() : null,
+      picked.tip_mm ? `${picked.tip_mm.label} mm` : null] : [`${variant.pitch_mm} mm`])].filter(Boolean).join(", ");
     const tip = shape && shape.h_mm && picked.shape && picked.tip_mm
       ? [["Tip", `${picked.shape.label}, ${picked.tip_mm.label} mm at the tip, over the last ${shape.h_mm} mm`]] : [];
     const facts = [
       ...tip,
-      // Rows and columns named (the review of 2026-11-05: '26 × 27' alone did not say which was which).
-      ["Sensor", `${variant.rows} rows × ${variant.columns} columns · ${variant.taxels} taxels`],
-      ["Pitch", `${variant.pitch_mm} mm · fill ${variant.fill.toFixed(2)}`],
-      ["Field", `${fieldText(variant)}${variant.centred ? ", centred" : ""}`],
-      ["Tails", `${fmt1(variant.row_tail_mm)} mm, centred, ending together`],
-      ["Build", el("code", {}, variant.build_id)],
+      // In a buyer's words (the review of 2026-12-14, 7.4: 'fill 0.50' is every sensor's, 'Field', 'ending together' and
+      // 'Build' read as jargon; the build id is the files' start under the Gerbers).  The tails end together on every
+      // Library sensor (row_tail_mm the column's: test_library).
+      ["Sensor", `${variant.taxels} taxels · ${size(variant)} · ${variant.pitch_mm} mm apart`],
+      ["Sensing area", fieldText(variant)],
+      ["Tails", `${fmt1(variant.row_tail_mm)} mm, both the same length`],
     ];
-    const downloads = el("div", {className: "lib-downloads"});
+    // The two Gerber ZIPs the window's primary pair, blue, under the pitch (the review of 2026-12-14, 7.4).
+    const downloads = el("div", {className: "lib-downloads lib-primary"});
     const mesh = part.mesh; const license = part.license;
     // Closing the window goes to where its gripper is on the grid: the UMI finger's shelf, another gripper's card (the
     // page's back link's address, 2026-11-06; the window's X since 2026-11-15).
@@ -494,26 +538,28 @@
           // it ("convex arc tip / · UMI", the review of 2026-11-05).
           el("p", {className: "lib-detail-line"}, `${capital(part.finger)}\u00a0· ${part.maker}`),
           controls,
+          downloads,
+          // Which files these are: their names' common start, the build id (the review of 2026-12-14, 7.4).
+          el("p", {className: "lib-files"}, "Files start with ", el("code", {}, variant.build_id)),
+          el("a", {className: "lib-open", href: `gen.html?part=${encodeURIComponent(id)}`}, "Open in Gen by Surface"),
           // The facts, then (2026-11-17) the ordering's two rows under a hairline, in a column of their own.
           el("div", {className: "lib-specs"},
             el("dl", {className: "lib-facts"}, facts.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value)))),
             orderFacts(variant.rows, variant.columns)),
-          el("a", {className: "lib-open", href: `gen.html?part=${encodeURIComponent(id)}`}, "Open in Gen by Surface"),
-          downloads,
-          // For simulation (tools/library_sim.py, surface.simulation): the sensor as RoboSimStudio loads it.
-          el("p", {className: "lib-links lib-sim"},
+          // The developers' files on one line (the review of 2026-12-14, 7.4: four paragraphs made every window scroll):
+          // for simulation (tools/library_sim.py, surface.simulation) the sensor as RoboSimStudio loads it, the part's
+          // STL, its licence and its source (the mesh's provenance in the link's title).
+          el("p", {className: "lib-links lib-more"}, "More files: ",
             el("a", {href: `${BASE}sim/${id}.json`, download: `${id}.sim.json`, "data-export": "simulation",
               title: `For simulation: RoboSimStudio loads it as rss.flexitac(sensor="${id}.sim.json") on the robot hand whose finger is this part`},
-            "Simulation config (JSON)"),
-            " · for simulation: ", el("code", {}, `rss.flexitac(sensor="${id}.sim.json")`)),
-          el("p", {className: "lib-links"},
+            "Simulation config (JSON)"), " · ",
             el("a", {href: BASE + mesh.file, download: mesh.name}, `Part STL (${bytesText(mesh.bytes)})`), " · ",
             // (NOASSERTION: a source that states no licence, its text the project's note; 2026-11-16, the LeFlexiTac.  With
             // its authors' permission recorded, tools/library_write.py PERMITTED_LICENCES: 2026-11-17.)
             el("a", {href: BASE + license.text, target: "_blank", rel: "noopener"},
-              license.spdx === "NOASSERTION" ? (license.permission ? "Shared with the authors' permission" : "Licence not stated") : `Licence (${license.spdx})`)),
-          el("p", {className: "lib-provenance"}, `${mesh.name} · ${mesh.facets} facets · ${mesh.unit} · ${license.change} · source: `,
-            el("a", {href: license.source, target: "_blank", rel: "noopener noreferrer"}, source(license))),
+              license.spdx === "NOASSERTION" ? (license.permission ? "Shared with the authors' permission" : "Licence not stated") : `Licence (${license.spdx})`), " · ",
+            el("a", {href: license.source, target: "_blank", rel: "noopener noreferrer",
+              title: `${mesh.name} · ${mesh.facets} facets · ${mesh.unit} · ${license.change} · source: ${source(license)}`}, "Source")),
           el("p", {className: "lib-detail-note"}, "For EasyEDA Pro projects, the project review and the taxel map, open it in Gen by Surface."))));
     // The tab names the sensor (a bookmark, the history, a shared link's preview): 'WidowX 250, 1 mm · Library · ...'.
     document.title = `${variant.label} · ${PAGE_TITLE}`;
@@ -680,6 +726,9 @@
       return;
     }
     setLive("loading", null);
+    // While it loads the drag hint stands still and grey over the picture (is-loading; the review of 2026-12-14, 7.4:
+    // the public site's view takes about 4 s, its picture looked finished).
+    stage.classList.add("is-loading");
     if (!live.load) live.load = import("./cad/library_view.js");
     live.load.then(module => {
       if (serial !== live.serial) return false;
@@ -696,10 +745,12 @@
       if (variant.view.placed) return live.view.show({base: BASE, id, placed: variant.view.placed, mode: state.picture});
       return live.view.show({base: BASE, id, variant, part: state.index.parts[variant.part], mode: state.picture});
     }).then(drawn => {
+      stage.classList.remove("is-loading");
       if (!drawn || serial !== live.serial) return;
       stage.classList.add("is-live");
       setLive("drawn", null);
     }, error => {
+      stage.classList.remove("is-loading");
       // The module that did not load is asked for again on the next sensor's page; a drawing that failed is taken down.
       if (!live.view && !live.off) live.load = null;
       if (serial !== live.serial) return;
@@ -850,8 +901,11 @@
       box.replaceChildren(el("p", {className: "lib-download-note"}, "The prebuilt Gerbers were not found; open the sensor in Gen by Surface to download them."));
       return;
     }
-    box.replaceChildren(el("div", {className: "lib-pills"}, KINDS.map(([kind, label]) =>
-      el("a", {className: "lib-pill", href: BASE + record[kind].path, download: record[kind].name, "data-export": kind}, label))));
+    box.replaceChildren(el("div", {className: "lib-pills"}, KINDS.map(([kind, label]) => {
+      const link = el("a", {className: "lib-pill", href: BASE + record[kind].path, download: record[kind].name, "data-export": kind}, label);
+      link.addEventListener("click", () => link.classList.add("is-done"));
+      return link;
+    })));
   }
 
   function loadFiles() {
@@ -891,6 +945,8 @@
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // A tick before the label once it is saved (the review of 2026-12-14, 7.4: the page did not change).
+      button.classList.add("is-done");
       const built = answer.headers.get("X-Build-Id");
       if (built && built !== variant.build_id) {
         note.textContent = `Saved ${name}, but this server built ${built}, not ${variant.build_id}: the library is stale (run tools/library_write.py).`;

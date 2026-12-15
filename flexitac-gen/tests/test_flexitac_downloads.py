@@ -52,7 +52,9 @@ BOARDS_JS = (WEB / "boards.js").read_text(encoding="utf-8")
 LIBRARY_JS = (WEB / "library.js").read_text(encoding="utf-8")
 APP_JS = (WEB / "app.js").read_text(encoding="utf-8")
 GEN = (WEB / "gen.html").read_text(encoding="utf-8")
-GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.kk7d14qme9db"
+GUIDE = "https://docs.google.com/document/d/1bvz6AL7BUkhj4Dj7n9DFXTjnGIX4-ziN8-smiCKpVZU/edit?tab=t.0#heading=h.y5u4vau5vfcv"
+# The FlexiTac docs' "Order, build and read it", beside the guide (UI review 2026-12-14, D4).
+ORDER_DOCS = "https://flexitac.github.io/doc/get-started/customize/#order"
 # The rule's edges (the user's words: below 32 x 16 the 32 x 16 board, below 32 x 32 and above 16 the 32 x 32 board).
 EDGES = {(16, 32): "32x16", (32, 16): "32x16", (12, 32): "32x16", (1, 1): "32x16", (16, 16): "32x16", (17, 32): "32x32",
          (32, 17): "32x32", (17, 17): "32x32", (32, 32): "32x32", (33, 8): None, (8, 33): None, (33, 33): None, (0, 5): None}
@@ -400,6 +402,7 @@ class RuleTests(unittest.TestCase):
         for name, (_, size) in D.FPC_FILES.items():
             self.assertIn(f'file: "{name}", bytes: {size}', BOARDS_JS)
         self.assertIn(f'GUIDE: "{GUIDE}"', BOARDS_JS)
+        self.assertIn(f'ORDER_DOCS: "{ORDER_DOCS}"', BOARDS_JS)
         # tailsBoard: the lines' board while each tail is one pin per line, else the board with those connectors.
         for words in ("const pins = [rowPins ?? rows, columnPins ?? columns];", "if (pins[0] === rows && pins[1] === columns) {",
                       "const board = Object.values(BOARDS).find(item => item.pins.join() === sorted) || null;",
@@ -421,12 +424,20 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("one tail pin per line)", LIBRARY_JS)
         for words in ('el("dt", {}, "Ordering and fabrication")', 'el("dt", {}, "Reading board")', '"FlexiTac fabrication guide"',
                       '"none (more than 32 lines)"', "boardRow(HARDWARE.readingBoard(rows, columns))", "orderFacts(variant.rows, variant.columns)",
-                      'target: "_blank", rel: "noopener noreferrer"}, "FlexiTac fabrication guide"', "download: board.file",
+                      'target: "_blank", rel: "noopener noreferrer"}, "FlexiTac fabrication guide"), "\\u00a0· ",',
+                      'el("a", {href: HARDWARE.ORDER_DOCS, target: "_blank", rel: "noopener noreferrer"}, "How to order, build and read it")',
+                      "download: board.file",
                       'el("a", {href: HARDWARE.NOTICE, target: "_blank", rel: "noopener"}, LICENCE)',
                       # The board's pieces: the dot never starts a line (the review of 2026-11-17), its ZIP named in full.
                       '[el("span", {}, board.label), "\\u00a0· ",', '"aria-label": `Reading board ${board.label}, ${size}`}, size), "\\u00a0· ",'):
             with self.subTest(words=words):
                 self.assertIn(words, LIBRARY_JS)
+        # The 32 x 32 board's state in a line under it (UI review 2026-12-14, D6): boards.js words it, the row shows it.
+        boards = (WEB / "boards.js").read_text(encoding="utf-8")
+        self.assertIn('stateNote: board => (board && board.id === "32x32" ? "In development: design files only, firmware not in the FlexiTac docs yet." : ""),', boards)
+        self.assertIn('const note = board ? HARDWARE.stateNote(board) : "";', LIBRARY_JS)
+        self.assertIn('note ? el("dd", {className: "lib-board-note"}, note) : null);', LIBRARY_JS)
+        self.assertIn(".lib-order .lib-board-note { grid-column:2;", (WEB / "library.css").read_text(encoding="utf-8"))
         # Per sensor from its rows and columns alone: no field of entries.json names a board.
         entries = (WEB / "library" / "entries.json").read_text(encoding="utf-8")
         self.assertNotIn("reading_board", entries)
@@ -451,17 +462,29 @@ class PageTests(unittest.TestCase):
         downloads = GEN.split('<section class="downloads"', 1)[1].split("</section>\n        </div>", 1)[0]
         board = downloads.split('<dl class="order-board" id="orderBoard">', 1)[1].split("</dl>", 1)[0]
         self.assertIn("<dt>Ordering and fabrication</dt>", board)
-        self.assertIn(f'<a href="{GUIDE}" target="_blank" rel="noopener noreferrer">FlexiTac fabrication guide</a>', board)
-        self.assertIn('<dt>Reading board</dt><dd id="readingBoard"></dd>', board)
+        self.assertIn(f'<a href="{GUIDE}" target="_blank" rel="noopener noreferrer">FlexiTac fabrication guide</a>&nbsp;· '
+                      f'<a href="{ORDER_DOCS}" target="_blank" rel="noopener noreferrer">How to order, build and read it</a></dd>', board)
+        self.assertIn('<dt>Reading board</dt><dd><span id="readingBoard"></span><small class="board-sockets" id="boardSockets"></small></dd>', board)
         # Over the ordering notes, after the build's downloads (one section for Gen by Surface and Rectangular).
         self.assertLess(downloads.index('id="orderBoard"'), downloads.index('id="manufacturingNote"'))
         self.assertEqual(GEN.count('class="downloads"'), 1)
-        for words in ("function showBoard()", 'const number = id => ($(id).value.trim() === "" ? null : Number($(id).value));',
-                      'boards.tailsBoard(number("rows"), number("columns"), number("rowPins"), number("columnPins"))',
+        # The last build's tails, not the form (UI review 2026-12-14, 3.7): stale with the downloads, each tail's socket under it.
+        for words in ("function showBoard()", 'const built = state.result?.ok ? state.result : null;',
+                      'boards.tailsBoard(lines(tails[0]), lines(tails[1]), pins(tails[0]), pins(tails[1]))',
+                      'const stale = !downloadsReady();', '[cell, $("boardSockets")].forEach(node => node.classList.toggle("is-stale", stale));',
+                      '$("boardSockets").textContent = board ? boardSockets(board, tails, lines, pins) : "";',
+                      'return [...plugs, `read as ${lines(sides[0])} × ${lines(sides[1])}`].join(" · ");',
+                      "design files only, firmware not in the FlexiTac docs yet.",
                       '[seen ? `none (${seen.why})` : "—"]', "    showBoard();\n  }\n",
                       '[el("span", {}, board.label), "\\u00a0· ",', '"aria-label": `Reading board ${board.label}, ${size}`}, size), "\\u00a0· ",'):
             with self.subTest(words=words):
                 self.assertIn(words, APP_JS)
+        # The board cards' subtitles: the tail's lines and width, never "channels" or an "N-pin connector" (UI review 2026-12-14, 3.9).
+        meta = APP_JS.split("  function boardMeta(board) {", 1)[1].split("\n  }\n", 1)[0]
+        self.assertIn('`${plural(lines, "line")}${pins > lines ? `, ${pins} contacts` : ""}`', meta)
+        self.assertIn("`tail ${width} mm`", meta)
+        for words in ("-pin connector`", '"channel")', "fanout_lane_count"):
+            self.assertNotIn(words, meta)
         # The guide linked once in step 3 (the Ordering notes' line of 2026-11-06 is the row now: the review of 2026-11-17).
         self.assertEqual(downloads.count(GUIDE), 1)
         self.assertNotIn("order-guide", GEN)
