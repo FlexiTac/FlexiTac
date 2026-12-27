@@ -33,6 +33,12 @@ the tails leave on opposite sides (the bus stacks both tails on one side),
 recorded in ``validation.normalization.defaults_applied``.  On the surface
 template it is optional: absent, null or ``channel`` is the straight Row
 channel and leaves the key out, so those designs keep their build ids.
+``matrix.slots`` (true or false, both templates; :mod:`engine.slots`) cuts a
+slot between every two neighbouring electrodes of both boards, as the original
+FlexiTac pad has them; false or absent leaves the key out (no slots, the build
+id unchanged) and a slotted design adds its construction version as ``slots``.
+Each slot is the widest its gap allows unless ``matrix.slot_width_mm`` (with
+``matrix.slots`` true only) sets one width for all of them.
 """
 
 from __future__ import annotations
@@ -49,6 +55,8 @@ from typing import Any, Callable, Iterable, Mapping
 
 from .diagonal import CHANNEL, ROW_BUS_VERSION, ROW_SIDES, RowBusInfeasible, row_sides as bus_sides
 from .drc import verify_board, verify_registration
+from .slots import SLOT_VERSION, add_electrode_slots, design_gaps, maximum_width as slot_maximum_width, minimum_gap as slot_minimum_gap
+from .slots import COPPER_CLEARANCE_MM as SLOT_CLEARANCE_MM, MAX_WIDTH_MM as SLOT_MAX_WIDTH_MM, MIN_WIDTH_MM as SLOT_MIN_WIDTH_MM
 from .geometry import bounds_of, rect_bounds, round6
 from .layout import (
     LAYOUT_FORMAT,
@@ -102,19 +110,26 @@ _GENERIC_CHANNEL_BOTTOM_TAIL_MM = 7.0
 # generic template always sets it (its default, ``both``, or ``channel`` with
 # opposite tails: _default_row_sides); the surface template leaves it out for
 # the straight channel, so its designs without the bus keep their build ids.
-OPTIONAL_FIELDS = ("matrix.mask", "routing.row_sides")
+# ``matrix.slots`` (engine.slots): true cuts the electrode slots on both boards; false or absent leaves the key out.
+# ``matrix.slot_width_mm``: their one width (with matrix.slots true); absent or null, each the widest its gap allows.
+OPTIONAL_FIELDS = ("matrix.mask", "routing.row_sides", "matrix.slots", "matrix.slot_width_mm")
 MASK_TEMPLATES = frozenset({SURFACE_TEMPLATE_ID})
 ROW_SIDES_VALUES = (*ROW_SIDES, CHANNEL)
 # The templates on which routing.row_sides defaults to the bus (always set in the canonical design).
 ROW_BUS_DEFAULT_TEMPLATES = frozenset({GENERIC_TEMPLATE_ID})
-OPTIONAL_FIELD_TEMPLATES = {"matrix.mask": MASK_TEMPLATES, "routing.row_sides": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID})}
+OPTIONAL_FIELD_TEMPLATES = {
+    "matrix.mask": MASK_TEMPLATES,
+    "routing.row_sides": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID}),
+    "matrix.slots": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID}),
+    "matrix.slot_width_mm": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID}),
+}
 # Added to the hashed identity of masked designs only; it moves only for a fix
 # of geometry that masked designs already build.
 MASK_VERSION = "field-mask/1"
 # The keys template_identity may add to the identity, in the manifests and exports;
 # ``row_bus`` is engine.diagonal.ROW_BUS_VERSION, for designs built as the bus (routing.row_sides
-# left, right or both) on either template.
-IDENTITY_EXTRAS = ("template", "mask", "row_bus")
+# left, right or both) on either template; ``slots`` is engine.slots.SLOT_VERSION, for slotted designs.
+IDENTITY_EXTRAS = ("template", "mask", "row_bus", "slots")
 # An inactive crossing of a masked field is max(pitch - electrode width) less
 # the electrode overhang from the electrodes beside it (at a step of the
 # mask); below this a stack misregistration may make it read (a warning).
@@ -351,7 +366,8 @@ def template_identity(design: Any) -> dict[str, str]:
     A design with a field mask (``matrix.mask``) adds ``"mask": MASK_VERSION``,
     and one built as the diagonal Row bus (``routing.row_sides`` ``left``,
     ``right`` or ``both``; engine.diagonal) ``"row_bus": ROW_BUS_VERSION``,
-    on either template.
+    on either template; a slotted one (``matrix.slots`` true, engine.slots)
+    ``"slots": SLOT_VERSION``.
     """
 
     version = TEMPLATE_VERSIONS[template_of(design)]
@@ -361,6 +377,8 @@ def template_identity(design: Any) -> dict[str, str]:
         identity["mask"] = MASK_VERSION
     if bus_sides(design) is not None:
         identity["row_bus"] = ROW_BUS_VERSION
+    if isinstance(matrix, Mapping) and matrix.get("slots") is True:
+        identity["slots"] = SLOT_VERSION
     return identity
 
 
@@ -507,6 +525,11 @@ def _build_boards(design: Mapping[str, Any], profile: Mapping[str, Any]) -> dict
         column_board = build_column_board(design, profile)
     except RowBusInfeasible as infeasible:
         return {"boards": {}, "errors": [_issue("E_ROW_BUS_INFEASIBLE", "routing.row_sides", f"{infeasible}")], "warnings": []}
+    if design["matrix"].get("slots") is True:
+        # The electrode slots (engine.slots), cut in each board's own frame before it is turned to its tail side.
+        width = design["matrix"].get("slot_width_mm")
+        add_electrode_slots(row_board, profile, width)
+        add_electrode_slots(column_board, profile, width)
     apply_tail_side(row_board, design["tail"]["row_side"])
     apply_tail_side(column_board, design["tail"]["column_side"])
     apply_physical_assignment(row_board, column_board, design["role_mapping"])
@@ -806,6 +829,39 @@ def validate_design(
                         "matrix.pitch_x_mm",
                     )
 
+    slots = matrix.get("slots")
+    width = matrix.get("slot_width_mm")
+    if width is not None and _slot_width_number(width) is None:
+        # The normalizer refuses these; a design built elsewhere may carry one.
+        error("E_SLOTS_WIDTH", _slot_width_message(width), "matrix.slot_width_mm")
+        width = None
+    elif width is not None and slots is not True:
+        error("E_SLOTS_WIDTH_ALONE", _slot_width_message(width, alone=True), "matrix.slot_width_mm")
+        width = None
+    if slots is not None:
+        if slots is not True:
+            # The normalizer leaves false out and refuses anything else; a design built elsewhere may carry it.
+            error("E_SLOTS_TYPE", _slots_message(slots), "matrix.slots")
+        elif all(field in grid for field in ("matrix.pitch_x_mm", "matrix.taxel_width_mm", "matrix.pitch_y_mm", "matrix.taxel_height_mm")):
+            needed = slot_minimum_gap(width)
+            gaps = design_gaps({"matrix": {key: grid[f"matrix.{key}"] for key in ("pitch_x_mm", "taxel_width_mm", "pitch_y_mm", "taxel_height_mm")}})
+            narrow = [(board, gap) for board, gap in gaps.items() if gap < needed - _EPSILON]
+            if narrow:
+                words = "; ".join(
+                    f"the {board} electrodes' gap is {gap:g} mm ({'matrix.pitch_y_mm - matrix.taxel_height_mm' if board == 'row' else 'matrix.pitch_x_mm - matrix.taxel_width_mm'}"
+                    f", the widest slot {max(slot_maximum_width(gap), 0.0):g} mm)"
+                    for board, gap in narrow
+                )
+                slot = f"a {SLOT_MIN_WIDTH_MM:g} mm slot (the narrowest)" if width is None else f"a {width:g} mm slot (matrix.slot_width_mm)"
+                remedy = "Use a larger pitch or narrower electrodes, or no slots." if width is None else \
+                    "Use a narrower slot (or leave matrix.slot_width_mm out: the widest each gap allows), a larger pitch or narrower electrodes."
+                error(
+                    "E_SLOTS_GAP",
+                    f"matrix.slots needs an electrode gap of at least {needed:g} mm: {slot} and {SLOT_CLEARANCE_MM:g} mm "
+                    f"(JLCPCB's copper to slots) to the copper on each side; {words}. {remedy}",
+                    "matrix.slots" if width is None else "matrix.slot_width_mm",
+                )
+
     row_sides = routing_section.get("row_sides") if isinstance(routing_section, Mapping) else None
     if row_sides is not None:
         if not _member(row_sides, ROW_SIDES_VALUES):
@@ -1050,6 +1106,10 @@ def _normalize_design(
     if "matrix.mask" in supplied:
         _normalize_mask(design, supplied["matrix.mask"], errors, report, flagged)
     _normalize_row_sides(design, supplied.get("routing.row_sides"), errors, report, flagged)
+    if "matrix.slots" in supplied:
+        _normalize_slots(design, supplied["matrix.slots"], errors, report, flagged)
+    if "matrix.slot_width_mm" in supplied:
+        _normalize_slot_width(design, supplied["matrix.slot_width_mm"], errors, report, flagged)
     if "tail.bottom_length_mm" in defaulted and template_of(design) == TEMPLATE_ID and bus_sides(design) is None:
         # The generic template's straight Row channel keeps its own profile's default bottom tail (the bus's is 12 mm),
         # canonical as every value (7.0 is the number 7).
@@ -1090,6 +1150,82 @@ def _normalize_mask(design: dict[str, Any], raw: Any, errors: list, report: dict
         report["values_normalized"].append(
             {"field": "matrix.mask", "from": written, "to": [list(pair) for pair in mask], "reason": "integral numbers written as integers"}
         )
+
+
+def _normalize_slots(design: dict[str, Any], raw: Any, errors: list, report: dict[str, Any], flagged: set[str]) -> None:
+    """Canonical ``matrix.slots``: ``true`` is kept; ``false`` and ``null`` leave the key out (no slots, the design's
+    build id unchanged; false is recorded in ``values_normalized``); anything else is E_SLOTS_TYPE and becomes null."""
+
+    if raw is None:
+        return
+    if raw is False:
+        report["values_normalized"].append(
+            {"field": "matrix.slots", "from": False, "to": None, "reason": "no slots is the default design"}
+        )
+        return
+    if raw is not True:
+        errors.append(_issue("E_SLOTS_TYPE", "matrix.slots", _slots_message(raw)))
+        flagged.add("matrix.slots")
+        design["matrix"]["slots"] = None
+        return
+    design["matrix"]["slots"] = True
+
+
+def _normalize_slot_width(design: dict[str, Any], raw: Any, errors: list, report: dict[str, Any], flagged: set[str]) -> None:
+    """Canonical ``matrix.slot_width_mm``: ``null`` leaves the key out (each slot the widest its gap allows); a number
+    within engine.slots' MIN_WIDTH_MM..MAX_WIDTH_MM is kept on the layout grid; anything else is E_SLOTS_WIDTH, a width
+    without ``matrix.slots`` true E_SLOTS_WIDTH_ALONE, and becomes null."""
+
+    if raw is None:
+        return
+    number = _slot_width_number(raw)
+    if number is None:
+        errors.append(_issue("E_SLOTS_WIDTH", "matrix.slot_width_mm", _slot_width_message(raw)))
+    elif design["matrix"].get("slots") is not True:
+        errors.append(_issue("E_SLOTS_WIDTH_ALONE", "matrix.slot_width_mm", _slot_width_message(raw, alone=True)))
+    else:
+        canonical = _canonical_value("matrix.slot_width_mm", float(number))[0]
+        if _changed(raw, canonical):
+            report["values_normalized"].append(
+                {"field": "matrix.slot_width_mm", "from": raw, "to": canonical, "reason": f"rounded to the {GRID_DECIMALS}-decimal layout grid"}
+            )
+        design["matrix"]["slot_width_mm"] = canonical
+        return
+    flagged.add("matrix.slot_width_mm")
+    design["matrix"]["slot_width_mm"] = None
+
+
+def _slot_width_number(value: Any) -> float | None:
+    """``value`` as a slot width within engine.slots' MIN_WIDTH_MM..MAX_WIDTH_MM, else ``None`` (not a JSON number, an
+    integer too large for a float, out of range)."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) and SLOT_MIN_WIDTH_MM - _EPSILON <= number <= SLOT_MAX_WIDTH_MM + _EPSILON else None
+
+
+def _slot_width_message(value: Any, alone: bool = False) -> str:
+    if alone:
+        return (
+            f"matrix.slot_width_mm ({_describe(value)}) needs matrix.slots true: it sets the width of the electrode slots "
+            "(leave it out for none)."
+        )
+    return (
+        f"matrix.slot_width_mm must be a number of {SLOT_MIN_WIDTH_MM:g}-{SLOT_MAX_WIDTH_MM:g} mm or null (got "
+        f"{_describe(value)}): one width for every electrode slot; null or absent cuts each slot as wide as its gap "
+        f"allows (the gap less {SLOT_CLEARANCE_MM:g} mm to the copper on each side)."
+    )
+
+
+def _slots_message(value: Any) -> str:
+    return (
+        f"matrix.slots must be true or false (got {_describe(value)}): true cuts a slot between every two neighbouring "
+        "electrodes of both boards; false or absent cuts none."
+    )
 
 
 def _normalize_row_sides(design: dict[str, Any], raw: Any, errors: list, report: dict[str, Any], flagged: set[str]) -> None:

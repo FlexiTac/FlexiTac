@@ -66,6 +66,14 @@ Every field is optional; a missing field takes the default.
 | `routing.trace_width_mm` | number | 0.1016-0.254 | 0.127 | `trace_width_mm` |
 | `routing.trace_space_mm` | number | 0.1016-0.246 | 0.127 | `trace_space_mm` |
 | `routing.row_sides` | string or null | `left`, `right`, `both`, `channel` | `both` ([Row traces](#diagonal-row-bus-routingrow_sides): `channel` for opposite tails or a single row or column) | |
+| `matrix.slots` | boolean or null | `true`, `false` | null | |
+| `matrix.slot_width_mm` | number or null | 0.2-10 | null | |
+
+`matrix.slots` ([Electrode slots](#electrode-slots-matrixslots)): `true`
+cuts a slot between every two neighbouring electrodes of both boards;
+`false`, `null` or absent cuts none and is left out of the design.
+`matrix.slot_width_mm` (with `matrix.slots: true` only) sets one width for
+every slot; `null` or absent cuts each slot as wide as its gap allows.
 
 The diagonal Row bus (`routing.row_sides` `both`, `left` or `right`, the
 default) is built with CAD mode's rule set, the surface profile, on this
@@ -570,6 +578,104 @@ channel = check_design({"routing": {"row_sides": "channel"}})  # the straight Ro
 assert channel["ok"] and "row_bus" not in channel["identity"]
 ```
 
+### Electrode slots (`matrix.slots`)
+
+The original FlexiTac pad ([web/vendor/flexitac-v2/](../web/vendor/flexitac-v2/))
+has a slot between every two electrodes of both boards, so each electrode
+strip bends on its own.  `matrix.slots: true` cuts them on both templates
+(the user's request of 2026-12-24; `engine/slots.py`); `false`, `null` or
+absent cuts none and leaves the key out of the design, so every design
+without slots keeps its build id, and a slotted design adds `slots`
+(`electrode-slots/2`) to its [build identity](#build-identity).
+
+- **The rules.**  JLCPCB's flex capabilities (read 2026-12-24) list
+  copper to slots of at least 0.3 mm for the laser-cut outline, with a
+  ±0.1 mm outline tolerance; their non-plated slot rule ("Minimum
+  Non-Plated Slot: Not limited. At least 0.2 mm copper clearance") asks
+  less.  The electrode slots keep the laser rule, 0.3 mm (the user's
+  choice of 2026-12-26), as the routed cutouts do
+  (`routing.copper_to_cutout_mm`).  The original pad has 0.2 mm (0.6 mm
+  electrodes at 2 mm with 1.0 mm slots; its Gerbers, made by JLC, are in
+  `fpc_design/source/original_jlcpcb_gerbers`).  With no width set by
+  JLC, the narrowest slot is 0.2 mm: it stays at least 0.1 mm open at the
+  0.1 mm outline tolerance.  So an electrode gap (pitch less electrode
+  width, `matrix.pitch_y_mm - matrix.taxel_height_mm` on the Row board,
+  `matrix.pitch_x_mm - matrix.taxel_width_mm` on the Column board) of at
+  least 0.8 mm takes a slot, and a narrower one is `E_SLOTS_GAP`.  At Gen
+  by Surface's electrode fill 0.5 (electrode width = pitch / 2) the
+  smallest pitch is 1.6 mm (1.59 mm leaves a 0.795 mm gap); at fill 0.3
+  (the original pad's 0.6 mm electrodes at 2 mm) 1.15 mm, at 0.4 1.34 mm,
+  at 0.6 2.0 mm, at 0.7 2.67 mm (`surface.fit.slot_minimum_pitch`).
+- **The width.**  By default each slot is the widest its gap allows, the
+  gap less 0.3 mm on each side, with no cap: 0.2 mm at 1.6 mm, 0.4 mm at
+  2 mm, 0.9 mm at 3 mm (fill 0.5); 0.8 mm for the original pad's
+  electrodes.  `matrix.slot_width_mm` (0.2-10 mm, with `matrix.slots: true`
+  only, else `E_SLOTS_WIDTH_ALONE`; out of range `E_SLOTS_WIDTH`) sets one width for every slot of both boards;
+  each gap must take it with 0.3 mm on each side (`E_SLOTS_GAP`, naming
+  each board's widest slot).
+- **The slots.**  One per gap between neighbouring electrodes, centred,
+  along the length the two electrodes share less 0.3 mm at each end
+  (where the traces leave), with full round ends.  A slot longer than
+  31 mm is cut in equal pieces joined by 1 mm bridges (the original pad's
+  63 mm slots are two 31 mm pieces); a piece is shortened where any
+  copper comes nearer than 0.3 mm and dropped under 1 mm.  They are the
+  last entries of `outline.cutouts`, counted by `outline.electrode_slots`,
+  described by `construction.electrode_slots` (`version`, `count`, `width`
+  `maximum` or `custom`, `width_mm` [narrowest, widest],
+  `copper_clearance_mm`, `minimum_width_mm`, `maximum_piece_mm`,
+  `bridge_mm`, `coverlay`), so the Gerber outline layer, the EasyEDA
+  project and the previews carry them, and the board's ORDER_NOTES say so.
+- **The coverlay.**  A slotted board has one coverlay window over the
+  whole electrode field, as the original pad has (`coverlay`
+  `field_window_merged` where the board had a window per electrode: a slot
+  would cut each coverlay bridge between two electrodes into slivers; a
+  masked field's window is the band of its electrodes' windows).
+- **The checks.**  The whole-board DRC measures them as every cutout
+  (`cutouts_inside_outline`, `outline_simple`, the stiffener) and with
+  three records of their own, on slotted boards only: `copper_to_slot`
+  (at least 0.3 mm, as the routed cutouts' `copper_to_cutout`),
+  `electrode_slot_width` (at least 0.2 mm) and `electrode_slot_end_radius`
+  (round ends: at least half the slot's width, less the arc's sagitta
+  allowance).  The active-field margin, the outline's 0.5 mm concave fillet
+  rule and the coverlay openings' cutout rule do not count them (they lie
+  in the field and its window by intent).
+
+| Code | Rule | Source | Field |
+| --- | --- | --- | --- |
+| `E_SLOTS_TYPE` | not `true`, `false` or `null` | request | `matrix.slots` |
+| `E_SLOTS_WIDTH` | `matrix.slot_width_mm` not a number of 0.2-10 mm or `null` | request | `matrix.slot_width_mm` |
+| `E_SLOTS_WIDTH_ALONE` | `matrix.slot_width_mm` set without `matrix.slots: true` | input | `matrix.slot_width_mm` |
+| `E_SLOTS_GAP` | an electrode gap under the slot (`matrix.slot_width_mm`, else 0.2 mm) plus 0.3 mm on each side | input | `matrix.slots` (`matrix.slot_width_mm` with a width) |
+| `E_SLOT_CLEARANCE` | copper nearer than 0.3 mm to a slot | drc | `boards.<row or column>.outline.cutouts` |
+| `E_SLOT_WIDTH` | a slot narrower than 0.2 mm | drc | `boards.<row or column>.outline.cutouts` |
+| `E_SLOT_END` | a slot without its full round ends | drc | `boards.<row or column>.outline.cutouts` |
+
+Gen by Surface's fit takes the option `slots`: `none` (the default, left
+out of the options a fit echoes, so its placements keep their bytes) or
+`between` (its designs carry `matrix.slots: true`); `between` refuses a
+fixed `pitch_mm` below the smallest pitch at the fill and starts a
+searched objective there.  With `between`, `slot_width_mm` (0.2-10,
+absent by default) gives the designs `matrix.slot_width_mm`; a fixed
+pitch whose gap does not take it is refused, and a searched objective
+starts at the pitch that does.  The page's Resolution step has them as
+*Electrode slots*, whose second choice names the smallest pitch and
+cannot be chosen below it, *Slot width* (Maximum, named with its width
+at a fixed pitch, or Custom) and *Custom slot width*; the generator's
+form has *Electrode slots* beside *Row traces* and *Slot width* below.
+
+```python
+from engine import generate_design
+
+slotted = generate_design({"matrix": {"rows": 6, "columns": 5, "slots": True}})  # 2 mm pitch, 1 mm electrodes
+assert slotted["ok"] and slotted["manifest"]["slots"] == "electrode-slots/2"
+assert slotted["boards"]["row"]["outline"]["electrode_slots"] == 5
+assert slotted["boards"]["row"]["construction"]["electrode_slots"]["width_mm"] == [0.4, 0.4]  # the widest: 1 - 2 x 0.3
+custom = generate_design({"matrix": {"rows": 6, "columns": 5, "slots": True, "slot_width_mm": 0.3}})
+assert custom["boards"]["row"]["construction"]["electrode_slots"]["width_mm"] == [0.3, 0.3]
+narrow = generate_design({"matrix": {"pitch_x_mm": 1.59, "pitch_y_mm": 1.59, "taxel_width_mm": 0.795, "taxel_height_mm": 0.795, "slots": True}})
+assert [issue["code"] for issue in narrow["validation"]["errors"]] == ["E_SLOTS_GAP"]
+```
+
 ## JSON Schema
 
 `GET /api/schema` and `python3 cli.py schema` return a JSON Schema (draft
@@ -626,7 +732,9 @@ also adds `mask` (`field-mask/1`): `{design_sha256, profile_sha256,
 generator, exporter, template, mask}`.  Designs without a mask (the full
 rectangle is normalized away) have no `mask` key, so their ids did not
 move; `field-mask/1` changes only for a fix of geometry that masked designs
-already build.  A design built as the diagonal Row bus (`routing.row_sides`
+already build.  A slotted design ([electrode slots](#electrode-slots-matrixslots),
+`matrix.slots: true`) adds `slots` (`electrode-slots/2`); a design without
+slots has no `slots` key, so its id did not move.  A design built as the diagonal Row bus (`routing.row_sides`
 `left`, `right` or `both`; [diagonal Row bus](#diagonal-row-bus-routingrow_sides)) adds `row_bus`
 (`diagonal-bus/11`): `{design_sha256, profile_sha256, generator, exporter,
 template, row_bus}` (no `template` on the generic template), and `mask` too

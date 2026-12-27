@@ -66,6 +66,10 @@
   const form = $("designForm");
   const generateButton = $("generate");
   const controls = [...form.querySelectorAll("[data-field]")];
+  // engine.slots: JLCPCB's 0.3 mm copper to slots (laser-cut outline) on each side (COPPER_CLEARANCE_MM) and a
+  // slot at least 0.2 mm wide (MIN_WIDTH_MM): an electrode gap takes one from 0.8 mm, at most the gap less 0.6 mm wide.
+  const SLOT_CLEARANCE_MM = 0.3;
+  const SLOT_MIN_WIDTH_MM = 0.2;
   const downloadButtons = [...document.querySelectorAll("[data-download], [data-export]")];
   const zoomPanes = [...document.querySelectorAll(".zoom-pane")];
   const zooms = new Map();
@@ -176,7 +180,15 @@
     // route, E_MASK_ROUTING).  In Rectangular mode the form builds the full field; the mask waits for CAD
     // mode (the generic template refuses matrix.mask, E_UNKNOWN_FIELD).
     const body = payload();
-    if (state.mask && state.design?.template_id === MASK_TEMPLATE) body.matrix = {mask: state.mask};
+    const matrix = {};
+    if (state.mask && state.design?.template_id === MASK_TEMPLATE) matrix.mask = state.mask;
+    // The electrode slots (matrix.slots, both templates): sent only when cut, so a form without them keeps its build;
+    // their width (matrix.slot_width_mm) only when Custom (Maximum: each the widest its gap allows).
+    if (value("slots") === "between") {
+      matrix.slots = true;
+      if (value("slotWidthMode") === "custom") matrix.slot_width_mm = value("slotWidth");
+    }
+    if (Object.keys(matrix).length) body.matrix = matrix;
     const sides = rowSides();
     if (sides) body.routing = {row_sides: sides};
     return body;
@@ -243,7 +255,11 @@
       rowPins: connector.row_pins, columnPins: connector.column_pins,
       traceWidth: routing.trace_width_mm, traceSpace: routing.trace_space_mm,
       // Absent: the straight Row channel (the surface template leaves it out; the generic template always sets it).
-      rowSides: routing.row_sides ?? "channel"
+      rowSides: routing.row_sides ?? "channel",
+      // matrix.slots: true or absent (no slots); matrix.slot_width_mm: a custom width or absent (Maximum).
+      slots: matrix.slots === true ? "between" : "none",
+      slotWidthMode: matrix.slot_width_mm == null ? "maximum" : "custom",
+      slotWidth: matrix.slot_width_mm ?? undefined
     };
     Object.entries(values).forEach(([id, item]) => { if (item !== undefined) $(id).value = item === null ? "" : String(item); });
     state.nameEdited = false;
@@ -340,6 +356,31 @@
     const pitch = validNumber(control.dataset.pitch);
     return pitch === null || state.electrodeGap === null ? null : round6(pitch - state.electrodeGap);
   }
+  function slotGap() {
+    // The narrower electrode gap of the two boards (pitch less electrode width), or null.
+    const gaps = [["pitchY", "rowWidth"], ["pitchX", "columnWidth"]].map(([pitch, width]) => {
+      const a = validNumber(pitch); const b = validNumber(width);
+      return a === null || b === null ? null : round6(a - b);
+    }).filter(gap => gap !== null);
+    return gaps.length ? Math.min(...gaps) : null;
+  }
+  function syncSlotWidth(target) {
+    // Slot width with the slots only: Maximum (named with its width when the two boards' gaps agree) or Custom, whose
+    // field starts at that maximum when chosen, until the visitor types one.
+    const slots = value("slots") === "between";
+    const mode = $("slotWidthMode"); const input = $("slotWidth");
+    const gaps = [["pitchY", "rowWidth"], ["pitchX", "columnWidth"]].map(([pitch, width]) => {
+      const a = validNumber(pitch); const b = validNumber(width);
+      return a === null || b === null ? null : round6(a - b - 2 * SLOT_CLEARANCE_MM);
+    });
+    const known = gaps.every(width => width !== null && width >= SLOT_MIN_WIDTH_MM - 1e-9);
+    const [low, high] = known ? [Math.min(...gaps), Math.max(...gaps)] : [null, null];
+    mode.querySelector('option[value="maximum"]').textContent = !known ? "Maximum" : low === high ? `Maximum (${low} mm)` : `Maximum (${low}–${high} mm)`;
+    mode.disabled = !slots;
+    input.disabled = !slots || mode.value !== "custom";
+    if (target === input) input.dataset.edited = "true";
+    if (target === mode && mode.value === "custom" && !input.dataset.edited && known) input.value = String(low);
+  }
   function crossFieldAdvice(control) {
     // Cross-field rules of the profile (x-cross-field-rules) as advice: they never
     // block a request, and the server's verdict on the same form replaces them.
@@ -352,6 +393,18 @@
       const width = validNumber(electrode.id);
       if (bound !== null && width !== null && width > bound + 1e-9) return gapText(electrode, bound);
     }
+    if (control.id === "slots" && control.value === "between") {
+      // engine.slots: a 0.2 mm slot and 0.3 mm (JLCPCB's copper to slots) on each side need a 0.8 mm
+      // electrode gap.
+      const gap = slotGap();
+      const needed = round6(2 * SLOT_CLEARANCE_MM + SLOT_MIN_WIDTH_MM);
+      if (gap !== null && gap < needed - 1e-9) return `Slots need an electrode gap (pitch less electrode) of at least ${needed} mm; now ${gap} mm.`;
+    }
+    if (control.id === "slotWidth" && !control.disabled && number !== null) {
+      const gap = slotGap();
+      const widest = gap === null ? null : round6(gap - 2 * SLOT_CLEARANCE_MM);
+      if (widest !== null && widest >= SLOT_MIN_WIDTH_MM - 1e-9 && number > widest + 1e-9) return `At most ${widest} mm here: the electrode gap (${gap} mm) less ${SLOT_CLEARANCE_MM} mm to the copper on each side.`;
+    }
     if (control.dataset.channels && number !== null) {
       const channels = validNumber(control.dataset.channels);
       if (Number.isInteger(channels) && number < channels) return `At least ${channels}, one contact per channel (leave empty for exactly ${channels}).`;
@@ -363,7 +416,9 @@
     return `${Number($(electrode.dataset.pitch).value)} mm pitch needs electrodes of at most ${round6(bound)} mm (now ${Number(electrode.value)} mm).`;
   }
   function clientMessage(control) {
-    // Single-field limits of the profile; these block generation.
+    // Single-field limits of the profile; these block generation (a disabled field, the custom slot width under
+    // Maximum, is not sent: none).
+    if (control.disabled) return "";
     control.setCustomValidity(control.type === "text" && control.required && control.value.trim() === "" ? "Enter a name." : "");
     const validity = control.validity;
     const unit = specOf(control)?.unit ? ` ${specOf(control).unit}` : "";
@@ -660,6 +715,7 @@
     }
     if (target?.dataset?.field) state.lastEdited = target.id;
     if (target && ["rows", "columns"].includes(target.id)) clearMask(`${target.id} changed`);
+    syncSlotWidth(target);
     followSize(target);
     followPitch(target);
     if (target?.id === "rowSides") showMaskNote();  // its text names the Row traces
@@ -2606,6 +2662,7 @@
       applyLimits(data.profile.limits);
       setForm(data.design);
       syncRowSides();
+      syncSlotWidth(null);
       renderOrderRequirements(data.profile.order_requirements);
       templateState.defaultId = data.design.template_id;
       templates.set(data.design.template_id, Promise.resolve({design: data.design, profile: data.profile, served: true}));

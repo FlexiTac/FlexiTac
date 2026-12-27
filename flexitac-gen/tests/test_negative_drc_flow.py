@@ -15,6 +15,7 @@ import copy
 import http.client
 import io
 import json
+import math
 import tempfile
 import threading
 import unittest
@@ -24,6 +25,7 @@ from unittest import mock
 import app
 import cli
 from engine import core, generate_design as _engine_generate_design
+from engine.geometry import arc_polygon_rounded_rect, bounds_corners, bounds_of
 from engine.schema import ERROR_CODES
 from exporters import ExportError, build_exports
 
@@ -117,6 +119,38 @@ def _route_into_slot_margin(board):
 
 def _slot_to_edge(board):
     board["outline"]["cutouts"][0] = [[x - 26.0, y] for x, y in board["outline"]["cutouts"][0]]
+
+
+def _slotted(board):
+    """The board with its electrode slots (engine.slots) cut as a slotted design's are: 1 mm electrodes at the 2 mm pitch
+    (ELECTRODES_1MM: a 0.4 mm slot, 0.3 mm from the copper); the last slot's ring and its box."""
+
+    from engine.profile import load_profile
+    from engine.slots import add_electrode_slots
+
+    add_electrode_slots(board, load_profile("generic_matrix_v1"))
+    ring = board["outline"]["cutouts"][-1]
+    return ring, bounds_of(ring)
+
+
+def _resized_slot(board, half: float) -> None:
+    _, (x0, y0, x1, y1) = _slotted(board)
+    middle = ((y0 + y1) / 2, (x0 + x1) / 2)
+    bounds = (x0, middle[0] - half, x1, middle[0] + half) if x1 - x0 > y1 - y0 else (middle[1] - half, y0, middle[1] + half, y1)
+    board["outline"]["cutouts"][-1] = arc_polygon_rounded_rect(bounds, half, math.radians(10))
+
+
+def _narrow_slot(board):
+    _resized_slot(board, 0.08)  # 0.16 mm wide
+
+
+def _slot_near_copper(board):
+    _resized_slot(board, 0.4)  # 0.8 mm wide in the 1 mm gap: 0.1 mm from the electrodes
+
+
+def _square_slot(board):
+    _, bounds = _slotted(board)
+    board["outline"]["cutouts"][-1] = bounds_corners(bounds)  # square ends
 
 
 def _narrow_body(board):
@@ -214,6 +248,8 @@ def _off_grid(board):
 
 SEPARATE_OPENINGS = {"matrix": {"taxel_width_mm": 1.3, "taxel_height_mm": 1.3}}
 NC_CONTACTS = {"connector": {"row_pins": 14}}
+# 1 mm electrodes at the 2 mm pitch: a 1 mm gap, which takes a 0.6 mm electrode slot (_slotted).
+ELECTRODES_1MM = {"matrix": {"taxel_width_mm": 1.0, "taxel_height_mm": 1.0}}
 # (target code, role whose builder is patched, defect, design, field of the target error)
 CASES = (
     ("E_ROUTE_CLEARANCE", "rows", _shift_lane, {}, "boards.row.layers.top_copper.routes"),
@@ -235,6 +271,11 @@ CASES = (
     ("E_STIFFENER_ZONE", "rows", _short_stiffener, {}, "boards.row.layers.bottom_stiffener"),
     ("E_OUTLINE_SELF_INTERSECTION", "rows", _bow_tie, {}, "boards.row.outline.points"),
     ("E_CUTOUT_OUTLINE", "columns", _slot_to_edge, {}, "boards.column.outline.cutouts"),
+    # The electrode slots (engine.slots, 2026-12-24): a slot nearer than 0.3 mm to the copper, narrower than 0.2 mm,
+    # with square ends.
+    ("E_SLOT_CLEARANCE", "rows", _slot_near_copper, ELECTRODES_1MM, "boards.row.outline.cutouts"),
+    ("E_SLOT_WIDTH", "rows", _narrow_slot, ELECTRODES_1MM, "boards.row.outline.cutouts"),
+    ("E_SLOT_END", "columns", _square_slot, ELECTRODES_1MM, "boards.column.outline.cutouts"),
     ("E_CONCAVE_CORNER", "rows", _sharp_notch, {}, "boards.row.outline.points"),
     ("E_NECK_WIDTH", "columns", _pinch_neck, {}, "boards.column.outline.points"),
     ("E_CONNECTIVITY", "columns", _detach_route, {}, "boards.column.layers.top_copper.routes"),

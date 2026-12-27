@@ -4517,7 +4517,13 @@ class RequestTests(LibraryTestCase):
         objective = controls["objective"]
         self.assertEqual([option.get("value") for option in objective[2]][0], "fixed_pitch")
         self.assertFalse(any("selected" in option for option in objective[2]))
-        enabled = set(controls) - {"min_pitch_mm"}
+        # A data-optional control (the electrode slots, 2026-12-24) at its default sends nothing (readOptions), nor
+        # does the custom slot width, disabled until Slot width Custom.
+        optional = {key for key, (_, attributes, _) in controls.items() if "data-optional" in attributes}
+        self.assertEqual(optional, {"slots", "slot_width_mm"})
+        self.assertIn("disabled", controls["slot_width_mm"][1])
+        self.assertIn('if (control.hasAttribute("data-optional") && control.tagName === "SELECT" && control.value === controlDefault(control)) continue;', main)
+        enabled = set(controls) - {"min_pitch_mm"} - optional
         for identifier, part_id, part, variant in self.plan:
             request = json.loads(self.fits[identifier].decode("utf-8"))["request"]
             options = request["options"]
@@ -4665,9 +4671,13 @@ class RequestTests(LibraryTestCase):
 
     def test_a_control_disabled_in_the_page_is_not_sent(self) -> None:
         # readOptions skips a disabled control; Pitch, Smallest pitch and Row traces are main.js's own to turn on and
-        # off (syncObjective, syncContainment), whatever gen.html says (the review of 2026-11-05).
+        # off (syncObjective, syncContainment), whatever gen.html says (the review of 2026-11-05).  An optional one may
+        # start disabled (the custom slot width, 2026-12-24: sent only under Slot width Custom), never sent then.
         html = (WEB / "gen.html").read_text(encoding="utf-8")
-        self.assertFalse(any(control["disabled"] for control in library_write.controls(html).values()))
+        controls = library_write.controls(html)
+        self.assertFalse(any(control["disabled"] and not control.get("optional") for control in controls.values()))
+        self.assertEqual([key for key, control in controls.items() if control["disabled"]], ["slot_width_mm"])
+        self.assertNotIn("slot_width_mm", library_write.page_options(html))
         for key, element in (("edge_margin_mm", 'id="cadEdgeMargin"'), ("pitch_mm", 'id="cadPitch"'), ("row_sides", 'id="cadRowSides"')):
             with self.subTest(option=key):
                 self.assertEqual(html.count(element), 1)

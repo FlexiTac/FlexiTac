@@ -156,7 +156,8 @@ class SchemaTests(unittest.TestCase):
         # diagonal Row bus's tails up to the surface profile's maximum (200 mm
         # since P5-diagonal-bus.md section 23; the schema and the browser's
         # form keep the generic profile's 80 mm).
-        cross_field = {"E_ELECTRODE_GAP", "E_TAIL_SIDE_PARALLEL", "E_CONNECTOR_PINS", "E_BOARD_SIZE"}
+        # E_SLOTS_WIDTH_ALONE: matrix.slot_width_mm needs matrix.slots true (the electrode slots, 2026-12-24).
+        cross_field = {"E_ELECTRODE_GAP", "E_TAIL_SIDE_PARALLEL", "E_CONNECTOR_PINS", "E_BOARD_SIZE", "E_SLOTS_WIDTH_ALONE"}
         half_step = 5e-7
         tail_schema = self.schema["properties"]["tail"]["properties"]
         bus_tails = load_profile("surface_matrix_v1")["limits"]["maximum_tail_length_mm"]

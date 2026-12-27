@@ -65,6 +65,7 @@ from typing import Any, Mapping, Sequence
 from engine import design_mask, generate_design, load_profile
 from engine.geometry import point_in_polygon, segment_distance, segments_intersect
 from engine.layout import column_plan, masked_row_plan, row_plan
+from engine import slots as slots_module
 
 from . import api as api_module
 from . import bend
@@ -198,6 +199,20 @@ DEFAULT_OPTIONS: dict = {
 # and template, to default the containment of a placement saved without it (board for shape rectangle or the generic
 # template).
 CAD_ONLY = {"template": "surface", "shape": "fill", "rectangle_preference_pct": 0}
+# The electrode slots (engine.slots, the user's request of 2026-12-24: none by default, one option cuts them): options.slots
+# "none" (the default) or "between" (a slot between every two neighbouring electrodes of both boards, matrix.slots).  It is
+# not in DEFAULT_OPTIONS: "none" is left out of the options a fit echoes in its placements, so every placement and fit
+# without slots keeps its bytes (the Library's fits); "between" is kept.  It needs an electrode gap (pitch less
+# electrode, :func:`_electrode`) of engine.slots.minimum_gap: a fixed pitch below :func:`slot_minimum_pitch` at the fill
+# is refused, and the searched objectives start no lower than it.  options.slot_width_mm (with "between" only) sets one
+# width for every slot (matrix.slot_width_mm); absent, each slot is the widest its gap allows (the default).  A width
+# raises that smallest pitch to the one whose gap takes it.
+SLOT_CHOICES = ("none", "between")
+# The fit's optional options: accepted, never defaulted into the options (their first value is the default, left out);
+# the page sends their controls (gen.html data-optional) only off that default.
+OPTIONAL_OPTIONS = {"slots": SLOT_CHOICES}
+# ... and the optional numbers ({option: (lowest, highest)}): absent unless given (the page sends an enabled control).
+OPTIONAL_NUMBERS = {"slot_width_mm": (slots_module.MIN_WIDTH_MM, slots_module.MAX_WIDTH_MM)}
 # The values a fit accepted for them before section 26.16 (0024bdb): a placement saved then may hold these, nothing else.
 SAVED_VALUES = {"template": ("surface", "generic"), "shape": ("rectangle", "fill"), "rectangle_preference_pct": (0.0, 100.0)}
 # ... and on the generic template not with shape fill, containment field or more than this many columns named (that fit
@@ -415,6 +430,14 @@ def parse_options(raw: Any, mapping: bool = False) -> dict:
                 finite_number(given, f"options.{key}", *saved)
         elif not fitted:
             raise SurfaceError("E_SURFACE_REQUEST", f"{refusal}: {_CAD_ONLY_REASON}")
+    slots = raw.pop("slots", "none")
+    if not isinstance(slots, str) or slots not in SLOT_CHOICES:
+        raise SurfaceError("E_SURFACE_REQUEST", f"options.slots must be one of {', '.join(SLOT_CHOICES)}.")
+    slot_width = raw.pop("slot_width_mm", None)
+    if slot_width is not None:
+        slot_width = finite_number(slot_width, "options.slot_width_mm", *OPTIONAL_NUMBERS["slot_width_mm"])
+        if slots != "between":
+            raise SurfaceError("E_SURFACE_REQUEST", "options.slot_width_mm needs options.slots between: it is the electrode slots' width.")
     unknown = sorted(set(raw) - set(DEFAULT_OPTIONS))
     if unknown:
         raise SurfaceError("E_SURFACE_REQUEST", f"Unknown fit options: {', '.join(unknown)}.")
@@ -449,6 +472,11 @@ def parse_options(raw: Any, mapping: bool = False) -> dict:
         value = options[key]
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= high:
             raise SurfaceError("E_SURFACE_REQUEST", f"options.{key} must be an integer within 1..{high}.")
+    if slots == "between":
+        if slot_width is not None:
+            options["slot_width_mm"] = round(slot_width, 3)
+        _check_slots(options)
+        options["slots"] = slots
     if mapping and named.get("template") == "generic":
         # What the fit refused on the generic template before section 26.16 (0024bdb): no placement saved then holds it.
         if "max_columns" in raw and options["max_columns"] > SAVED_GENERIC_MAX_COLUMNS:
@@ -461,6 +489,38 @@ def parse_options(raw: Any, mapping: bool = False) -> dict:
                 "options.containment field needs the surface template: the generic template keeps the whole stack on the surface.",
             )
     return options
+
+
+def slot_minimum_pitch(fill: float, width: float | None = None) -> float | None:
+    """The smallest pitch (on the :data:`PITCH_STEP_MM` grid) whose electrode gap at ``fill`` takes a slot (``width``
+    wide, or the narrowest; engine.slots): 1.6 mm at the default fill 0.5; ``None`` when no pitch up to
+    :data:`MAX_PITCH_MM` does."""
+
+    return slots_module.minimum_pitch(fill, _electrode, width, PITCH_STEP_MM, MAX_PITCH_MM)
+
+
+def _check_slots(options: dict) -> None:
+    """options.slots "between": a fixed pitch must take the slots (options.slot_width_mm wide, or the narrowest) at the
+    fill; a searched objective starts at the smallest pitch that does (its min_pitch_mm raised to it)."""
+
+    width = options.get("slot_width_mm")
+    lowest = slot_minimum_pitch(options["fill"], width)
+    slot = f"a {slots_module.MIN_WIDTH_MM:g} mm slot (the narrowest)" if width is None else f"a {width:g} mm slot"
+    rule = (f"{slot} and {slots_module.COPPER_CLEARANCE_MM:g} mm to the copper on each side need an electrode gap "
+            f"of {slots_module.minimum_gap(width):g} mm")
+    if lowest is None:
+        raise SurfaceError("E_SURFACE_REQUEST", f"options.slots between: no pitch up to {MAX_PITCH_MM:g} mm takes slots at "
+                           f"electrode fill {options['fill']:g} ({rule}); lower the fill" + ("." if width is None else " or the slot width."))
+    if options["objective"] == "fixed_pitch":
+        pitch = round(options["pitch_mm"], 3)
+        if pitch < lowest - 1e-9:
+            gap = round(pitch - _electrode(pitch, options["fill"]), 4)
+            widest = slots_module.maximum_width(gap)
+            room = f"{pitch:g} mm leaves {gap:g} mm" + (f", the widest slot {widest:g} mm" if width is not None and widest >= slots_module.MIN_WIDTH_MM else "")
+            raise SurfaceError("E_SURFACE_REQUEST", f"options.slots between needs a pitch of at least {lowest:g} mm at electrode "
+                               f"fill {options['fill']:g} ({rule}; {room}).")
+    elif options["min_pitch_mm"] < lowest - 1e-9:
+        options["min_pitch_mm"] = lowest
 
 
 def choose_bases(base: Any, sides: Sequence[Mapping[str, Any]], mesh: Mesh, chart: Chart) -> list:
@@ -1315,6 +1375,10 @@ def design_for(rows: int, columns: int, pitch_x: float, pitch_y: float, options:
     }
     if mask is not None:
         design["matrix"]["mask"] = [[int(first), int(last)] for first, last in mask]
+    if options.get("slots") == "between":
+        design["matrix"]["slots"] = True
+        if options.get("slot_width_mm") is not None:
+            design["matrix"]["slot_width_mm"] = options["slot_width_mm"]
     return design
 
 

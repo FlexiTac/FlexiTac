@@ -175,7 +175,13 @@ class FitTests(unittest.TestCase):
             values = [value.strip(" `") for value in default.split(",")]
             for key, value in zip(keys, values if len(values) == len(keys) else values * len(keys)):
                 documented[key] = value
-        self.assertEqual(set(documented), set(fit.DEFAULT_OPTIONS))
+        # The defaulted options and the optional ones (fit.OPTIONAL_OPTIONS: the electrode slots, documented at their first
+        # choice, the default the fit leaves out of the options it echoes).
+        self.assertEqual(set(documented), set(fit.DEFAULT_OPTIONS) | set(fit.OPTIONAL_OPTIONS) | set(fit.OPTIONAL_NUMBERS))
+        for key, choices in fit.OPTIONAL_OPTIONS.items():
+            self.assertEqual(documented[key], choices[0], key)
+        for key in fit.OPTIONAL_NUMBERS:
+            self.assertEqual(documented[key], "absent", key)
         for key, value in fit.DEFAULT_OPTIONS.items():
             if isinstance(value, bool):
                 self.assertEqual(documented[key], "true" if value else "false", key)

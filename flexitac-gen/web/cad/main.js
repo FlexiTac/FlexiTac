@@ -994,6 +994,7 @@ function applyLibraryOptions(options) {
   cad.entry.options = changed;
   syncObjective();
   syncContainment();
+  syncSlots(true);
 }
 
 function leaveLibrary() {
@@ -1009,6 +1010,7 @@ function leaveLibrary() {
     }
     syncObjective();
     syncContainment();
+    syncSlots(true);
   }
   dropPartParameter();
   libraryNote();
@@ -2413,6 +2415,9 @@ function readOptions() {
   const invalid = [];
   for (const control of $("cadConfig").querySelectorAll("[data-option]")) {
     if (control.disabled) continue;
+    // data-optional (the electrode slots): the fit's optional option, a select sent only off its default (None is no
+    // option); the custom slot width is sent while enabled (Slot width Custom).
+    if (control.hasAttribute("data-optional") && control.tagName === "SELECT" && control.value === controlDefault(control)) continue;
     if (control.tagName === "SELECT") {
       // The strain limit sends the number in effect for the selection (data-flat off a doubly curved face: strainLimit).
       options[control.dataset.option] = control.hasAttribute("data-flat") ? strainLimit() : control.hasAttribute("data-number") ? Number(control.value) : control.value;
@@ -2473,6 +2478,70 @@ function syncObjective() {
   const fixed = $("cadObjective").value === "fixed_pitch";
   $("cadPitch").disabled = !fixed;
   $("cadMinPitch").disabled = fixed;
+}
+// The electrode slots (gen.html #cadSlots, engine.slots; the user's request of 2026-12-24): a slot keeps JLCPCB's 0.3 mm
+// copper to slots (laser-cut outline) on each side (engine.slots.COPPER_CLEARANCE_MM) and is at least 0.2 mm wide
+// (MIN_WIDTH_MM), so an electrode gap (pitch less electrode width, surface.fit._electrode) takes one from 0.8 mm
+// (engine.slots.minimum_gap); the widest is the gap less both clearances (maximum_width).
+const SLOT_CLEARANCE_MM = 0.3;
+const SLOT_MIN_WIDTH_MM = 0.2;
+function electrodeWidth(pitch, fill) {
+  // surface.fit._electrode: pitch x fill to 0.001 mm, at most the pitch less 0.25 mm (MIN_GAP_MM), at least 0.1016 mm.
+  return Math.max(Math.min(Number((pitch * fill).toFixed(3)), Number((pitch - 0.25).toFixed(4))), 0.1016);
+}
+function slotMinimumPitch(fill, width = null) {
+  // surface.fit.slot_minimum_pitch: the smallest pitch on the 0.01 mm grid, up to 10 mm, whose gap takes a slot (width
+  // wide, or the narrowest).
+  const needed = 2 * SLOT_CLEARANCE_MM + Math.max(width ?? SLOT_MIN_WIDTH_MM, SLOT_MIN_WIDTH_MM);
+  for (let step = 1; step <= 1000; step += 1) {
+    const pitch = Number((step * 0.01).toFixed(2));
+    if (pitch - electrodeWidth(pitch, fill) >= needed - 1e-9) return pitch;
+  }
+  return null;
+}
+function slotWidest() {
+  // The widest slot of a fixed pitch at the fill (engine.slots.maximum_width), or null (a searched pitch, an entry out of range).
+  const pitch = Number($("cadPitch").value); const fill = Number($("cadFill").value);
+  if ($("cadObjective").value !== "fixed_pitch" || $("cadPitch").value.trim() === "" || $("cadFill").value.trim() === "") return null;
+  if (!Number.isFinite(pitch) || !(fill > 0 && fill < 1)) return null;
+  const rounded = Number(pitch.toFixed(3));
+  return Number((rounded - electrodeWidth(rounded, fill) - 2 * SLOT_CLEARANCE_MM).toFixed(6));
+}
+function syncSlots(settle) {
+  // "Between electrodes" names the smallest pitch at the fill and cannot be chosen below it (a fixed pitch; a searched
+  // objective starts there, surface.fit._check_slots).  settle (a change, not each keystroke): a choice the pitch or the
+  // fill no longer allows goes back to None.  Slot width (with the slots only): Maximum, named with its width at a fixed
+  // pitch, or Custom, whose width (#cadSlotWidth, sent while enabled) is at most that maximum.
+  const select = $("cadSlots");
+  const between = select.querySelector('option[value="between"]');
+  const fill = Number($("cadFill").value);
+  const lowest = $("cadFill").value.trim() !== "" && fill > 0 && fill < 1 ? slotMinimumPitch(fill) : null;
+  const pitch = Number($("cadPitch").value);
+  const fixed = $("cadObjective").value === "fixed_pitch";
+  const allowed = lowest !== null && (!fixed || ($("cadPitch").value.trim() !== "" && Number(pitch.toFixed(3)) >= lowest - 1e-9));
+  between.disabled = !allowed;
+  between.textContent = lowest === null ? "Between electrodes (lower the fill)" : `Between electrodes (pitch ≥ ${lowest.toFixed(2)} mm)`;
+  if (settle && !allowed && select.value === "between") select.value = "none";
+  const mode = $("cadSlotWidthMode");
+  const input = $("cadSlotWidth");
+  const widest = slotWidest();
+  const shown = widest !== null && widest >= SLOT_MIN_WIDTH_MM - 1e-9;
+  mode.disabled = select.value !== "between";
+  mode.querySelector('option[value="maximum"]').textContent = shown ? `Maximum (${Number(widest.toFixed(3))} mm)` : "Maximum";
+  input.disabled = mode.disabled || mode.value !== "custom";
+  // The box steps by 0.01 mm: its limit is the widest on that grid (Maximum cuts the exact widest).
+  input.max = shown ? String(slotGridWidth(widest)) : "10";
+}
+function slotGridWidth(width) {
+  // A width on the custom box's 0.01 mm grid, rounded down (never wider than the gap takes).
+  return Math.floor(Number((width * 100).toFixed(6))) / 100;
+}
+function chooseSlotWidth() {
+  // Custom chosen: the width starts at the maximum of a fixed pitch, until the visitor types one.
+  const widest = slotWidest();
+  if ($("cadSlotWidthMode").value === "custom" && !$("cadSlotWidth").dataset.edited && widest !== null && widest >= SLOT_MIN_WIDTH_MM - 1e-9) {
+    $("cadSlotWidth").value = String(slotGridWidth(widest));
+  }
 }
 function syncContainment() {
   // The field follows the selected area (CAD mode has no rectangle shape and no board rules to choose: section 26.16);
@@ -3786,6 +3855,12 @@ function wire() {
   $("cadObjective").addEventListener("change", syncObjective);
   $("cadContainment").addEventListener("change", syncContainment);
   ["cadMaxColumns", "cadMaxRows"].forEach(id => $(id).addEventListener("input", () => { $(id).dataset.edited = "true"; }));
+  // The slots' choice follows the pitch and the fill before the change is taken (syncSlots).
+  $("cadSlotWidthMode").addEventListener("change", chooseSlotWidth);
+  $("cadSlotWidth").addEventListener("input", () => { $("cadSlotWidth").dataset.edited = "true"; });
+  $("cadConfig").addEventListener("change", () => syncSlots(true));
+  $("cadConfig").addEventListener("input", () => syncSlots(false));
+  syncSlots(false);
   $("cadConfig").addEventListener("change", onConfigChange);
   $("cadConfig").addEventListener("input", onConfigChange);
   $("cadFit").addEventListener("click", () => runFit({reveal: true}));  // a press: the view brought back only when none of it shows (UI review 4.6)

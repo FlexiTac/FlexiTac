@@ -657,6 +657,21 @@ def _masked_coverlay_regions(openings: Sequence[Mapping[str, Any]]) -> list[str]
     return lines
 
 
+def _slot_note(board: Mapping[str, Any]) -> str | None:
+    """The order note of a slotted board's electrode slots (engine.slots, matrix.slots), or ``None``."""
+
+    record = (board.get("construction") or {}).get("electrode_slots")
+    if not record:
+        return None
+    low, high = record["width_mm"]
+    width = f"{low:g} mm" if low == high else f"{low:g}-{high:g} mm"
+    return (
+        f"Electrode slots: {record['count']} slots between the electrodes, cut through the board as drawn in the outline "
+        f"layer ({width} wide, round ends, {record['copper_clearance_mm']:g} mm from the copper: JLC's copper to slots for "
+        "the laser-cut outline); they are part of the design, not panel cuts."
+    )
+
+
 def _outline_gerber(board: Mapping[str, Any], build_id: str) -> bytes:
     lines = _gerber_header("Profile,NP", "Positive", f"{board['id']} closed board outline", build_id)
     lines.extend((f"%ADD10C,{_decimal(_OUTLINE_APERTURE_MM)}*%", "G01*", "D10*"))
@@ -912,6 +927,8 @@ def _order_notes(build: Mapping[str, Any], boards: Sequence[tuple[Mapping[str, A
         for group in groups:
             lines.extend(_note(f"Stiffener layer: {group['gerber']} ({group['material']} {group['thickness']} mm, {group['side']} side)", "  ", "    "))
         lines.extend(_note(_coverlay_window_note(board, profile), "  ", "    "))
+        if _slot_note(board):
+            lines.extend(_note(_slot_note(board), "  ", "    "))
         for note in _row_contact_notes(board):
             lines.extend(_note(note, "  ", "    "))
     lines.append("")
@@ -1467,6 +1484,8 @@ def _check_order_notes(
         phrases.append(_reading_board_note(board, build["boards_by_side"]))
         phrases += [f"Stiffener layer: {group['gerber']} ({group['material']} {group['thickness']} mm" for group in groups]
         phrases.append(_coverlay_window_note(board, profile))
+        if _slot_note(board):
+            phrases.append(_slot_note(board))
         phrases += _row_contact_phrases(board)
     for kind in ("order_option", "review_note"):
         for record in records:

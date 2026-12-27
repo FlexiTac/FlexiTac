@@ -526,6 +526,24 @@ the site build checks them).
   `/api/default` and the browser's manufacturing note list these entries
   with their reasons.
 
+## Electrode slots
+
+The original FlexiTac pad has a slot between every two electrodes, so each
+strip bends on its own; generated boards have none unless asked
+(2026-12-24).  Gen by Surface's *Electrode slots* (Resolution step), the
+generator form's *Electrode slots* and the design field `matrix.slots: true`
+cut one between every two neighbouring electrodes of both boards: centred,
+0.3 mm from the copper (JLCPCB's copper to slots for the laser-cut outline;
+the original pad has 0.2 mm; JLCPCB sets no slot width, the narrowest here
+is 0.2 mm), with round ends and 1 mm bridges every 31 mm, under one coverlay
+window over the field.  *Slot width* Maximum (the default) makes each slot
+as wide as its gap allows (0.4 mm at 2 mm and fill 0.5; 0.8 mm for the
+original pad's 0.6 mm electrodes, which have 1.0 mm slots); Custom sets one
+width (`matrix.slot_width_mm`).  The electrode gap must be at least 0.8 mm:
+at the default fill 0.5 the smallest pitch is 1.6 mm, and below it the
+choice is not offered (1.15 mm at fill 0.3, 2.0 mm at fill 0.6).  Without slots every build id is unchanged.
+[docs/API.md](docs/API.md#electrode-slots-matrixslots) has the details.
+
 ## Compatibility
 
 The necked routing of 2026-10-15 (generator `deterministic-sensor-core/0.4.0`,

@@ -197,6 +197,14 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
     stiffeners = list(board["layers"]["bottom_stiffener"])
     outline = [list(map(float, point)) for point in board["outline"]["points"]]
     cutouts = [[list(map(float, point)) for point in cutout] for cutout in board["outline"].get("cutouts", [])]
+    # The electrode slots (engine.slots, matrix.slots): the last outline.electrode_slots cutouts.  They count as
+    # every cutout does (inside the outline, simple, the stiffener), except that their copper clearance is JLC's copper
+    # to slots (copper_to_slot, engine.slots.COPPER_CLEARANCE_MM, recorded apart from the routed cutouts' copper_to_cutout),
+    # they lie in the field by intent (not in the active-field margin) and have round ends of their own width (not
+    # the outline fillet radius): electrode_slot_width and electrode_slot_end_radius check them instead.
+    slot_count = int(board["outline"].get("electrode_slots", 0) or 0)
+    routed_cutouts = cutouts[: len(cutouts) - slot_count] if slot_count else cutouts
+    slot_cutouts = cutouts[len(cutouts) - slot_count:] if slot_count else []
     route_rule = trace_space
     finger_rule = max(route_rule, rules.pitch - rules.finger_width)
     finger_section = _Check("finger_section", finger_rule)
@@ -266,11 +274,18 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
     # Copper to the outer outline and to routed cutouts; containment.
     edge_check = _Check("copper_to_outline", rules.copper_to_edge)  # pads and electrodes
     cutout_check = _Check("copper_to_cutout", rules.copper_to_cutout)
+    if slot_cutouts:
+        from .slots import COPPER_CLEARANCE_MM as SLOT_CLEARANCE_MM
+
+        slot_check = _Check("copper_to_slot", SLOT_CLEARANCE_MM)
     route_edge = _Check("route_to_outline", rules.copper_to_edge)
     containment = _Check("copper_inside_outline", None)
     edges = [(start, end, "outline") for start, end in polygon_edges(outline)]
-    for cutout in cutouts:
+    for cutout in routed_cutouts:
         edges += [(start, end, "cutout") for start, end in polygon_edges(cutout)]
+    margin_edges = list(edges)  # the active-field margin: the outline and the routed cutouts, not the electrode slots
+    for cutout in slot_cutouts:
+        edges += [(start, end, "slot") for start, end in polygon_edges(cutout)]
     edge_boxes = [bounds_of([start, end]) for start, end, _ in edges]
     nearest: list[dict[str, float]] = [{} for _ in items]
     reach = max(rules.copper_to_edge, rules.copper_to_cutout) + rules.margin + _REPORT_REACH_MM
@@ -285,6 +300,8 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
             (route_edge if item.kind == "route" else edge_check).add(distances["outline"], where, epsilon)
         if "cutout" in distances:
             cutout_check.add(distances["cutout"], where, epsilon)
+        if "slot" in distances:
+            slot_check.add(distances["slot"], where, epsilon)
         point = item.anchor_point()
         if not point_in_polygon(point, outline) or any(point_in_polygon(point, cutout) for cutout in cutouts):
             containment.fail(where)
@@ -292,12 +309,15 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
     # on its crossing region and polygon windows; every other board as before.
     # A diagonal Row bus board is masked whatever it carries (the gate).
     masked = "taxel_mask" in board["grid_registration"] or _row_bus_kind(board) == ROW_BUS_VERSION
-    margin_check = (_masked_field_margin if masked else _active_field_margin)(board, outline, cutouts, edges, rules)
+    margin_check = (_masked_field_margin if masked else _active_field_margin)(board, outline, routed_cutouts, margin_edges, rules)
     checks.update({check.rule: check for check in (edge_check, cutout_check, route_edge, containment, margin_check)})
+    if slot_cutouts:
+        checks[slot_check.rule] = slot_check
 
     # Coverlay: openings inside the outline, bridge rule, opening-to-trace,
     # and every contact/electrode fully exposed by an opening of its net.
-    checks.update((_masked_coverlay_checks if masked else _coverlay_checks)(items, routes, pads, electrodes, openings, outline, cutouts, rules))
+    # The electrode slots lie in the coverlay's field window by intent (engine.slots merges it, as the original pad's).
+    checks.update((_masked_coverlay_checks if masked else _coverlay_checks)(items, routes, pads, electrodes, openings, outline, routed_cutouts, rules))
 
     # Stiffener, outline quality, cutouts, neck and concave corners.
     stiffener_check = _Check("stiffener_inside_outline", None)
@@ -331,15 +351,20 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
     longest_step = 2 * rules.fillet_radius * math.sin(rules.arc_step / 2) + _ARC_CHORD_SLACK_MM
     # A concave board corner is a right turn of the counter-clockwise outline
     # or a left turn (convex corner) of a counter-clockwise hole.
-    for ring, name, board_side in ((outline, "outline", -1.0), *((cutout, "cutout", 1.0) for cutout in cutouts)):
+    slot_rings = [(cutout, "electrode_slot", 1.0) for cutout in slot_cutouts]
+    for ring, name, board_side in ((outline, "outline", -1.0), *((cutout, "cutout", 1.0) for cutout in routed_cutouts), *slot_rings):
         sign = (1.0 if signed_area(ring) > 0 else -1.0) * board_side
         for vertex, turn in _ring_turns(ring):
             if turn * sign > 0:
                 corner.add(math.degrees(turn * sign), [name, vertex], epsilon)
+        if name == "electrode_slot":
+            continue
         for radius, vertex in _concave_runs(ring, sign, longest_step, rules.max_concave_turn):
             fillet.add(radius, [name, [round6(vertex[0]), round6(vertex[1])]], epsilon)
     if corner.measured is None:
         corner.measured = 0.0
+    if slot_cutouts:
+        checks.update(_slot_checks(slot_cutouts, rules))
     neck = _neck_check(board, outline, rules)
     checks.update({check.rule: check for check in (stiffener_check, simple, cutout_inside, corner, fillet, neck)})
     checks.update(_stiffener_zone_checks(board, outline, stiffeners, rules))
@@ -370,7 +395,7 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
     errors = [
         {"code": code, "field": f"boards.{key}.{part}", "message": _message(key, records[name])}
         for name, (code, part) in _ERRORS.items()
-        if not records[name]["passed"]
+        if name in records and not records[name]["passed"]  # the electrode slots' records only on a slotted board
     ]
     rr = records["route_route_clearance"]
     measurements = {
@@ -391,11 +416,35 @@ def verify_board(board: Mapping[str, Any], profile: Mapping[str, Any], design: M
         "outline_containment_passed": all(
             records[name]["passed"] for name in ("copper_to_outline", "route_to_outline", "copper_inside_outline", "outline_simple")
         ),
-        "cutout_clearance_passed": records["copper_to_cutout"]["passed"] and records["cutouts_inside_outline"]["passed"],
+        "cutout_clearance_passed": records["copper_to_cutout"]["passed"] and records["cutouts_inside_outline"]["passed"]
+        and records.get("copper_to_slot", {"passed": True})["passed"],
         "all_checks_passed": all(record["passed"] for record in records.values()),
         "checks": records,
     }
     return {"errors": errors, "warnings": [], "measurements": measurements}
+
+
+def _slot_checks(slots: list, rules: Rules) -> dict[str, _Check]:
+    """The electrode slots' own records (engine.slots): ``electrode_slot_width``, each slot's width (the short side of
+    its box) at least engine.slots.MIN_WIDTH_MM, and ``electrode_slot_end_radius``, every concave run of a slot (its
+    round ends) at least the radius of that slot's full round end (half its width, less the sagitta allowance of the
+    polygonal arc), so no slot ends in a corner or a smaller round."""
+
+    from .slots import MIN_WIDTH_MM
+
+    epsilon = rules.epsilon
+    width_check = _Check("electrode_slot_width", MIN_WIDTH_MM)
+    end_check = _Check("electrode_slot_end_radius", MIN_WIDTH_MM / 2 * math.cos(rules.arc_step / 2))
+    for index, ring in enumerate(slots):
+        x0, y0, x1, y1 = bounds_of(ring)
+        width = min(x1 - x0, y1 - y0)
+        width_check.add(width, index, epsilon)
+        sign = 1.0 if signed_area(ring) > 0 else -1.0
+        longest_step = 2 * (width / 2) * math.sin(rules.arc_step / 2) + _ARC_CHORD_SLACK_MM
+        for radius, vertex in _concave_runs(ring, sign, longest_step, rules.max_concave_turn):
+            end_check.add(radius, [index, [round6(vertex[0]), round6(vertex[1])]], epsilon,
+                          required=width / 2 * math.cos(rules.arc_step / 2))
+    return {check.rule: check for check in (width_check, end_check)}
 
 
 def _active_field_margin(
@@ -483,6 +532,9 @@ _ERRORS = {
     "stiffener_end_clearance": ("E_STIFFENER_ZONE", _STIFFENERS),
     "outline_simple": ("E_OUTLINE_SELF_INTERSECTION", "outline.points"),
     "cutouts_inside_outline": ("E_CUTOUT_OUTLINE", "outline.cutouts"),
+    "copper_to_slot": ("E_SLOT_CLEARANCE", "outline.cutouts"),
+    "electrode_slot_width": ("E_SLOT_WIDTH", "outline.cutouts"),
+    "electrode_slot_end_radius": ("E_SLOT_END", "outline.cutouts"),
     "unfilleted_concave_turn_deg": ("E_CONCAVE_CORNER", "outline.points"),
     "concave_fillet_radius": ("E_CONCAVE_CORNER", "outline.points"),
     "neck_width": ("E_NECK_WIDTH", "outline.points"),

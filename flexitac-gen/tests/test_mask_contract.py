@@ -107,18 +107,21 @@ def _sha256(value) -> str:
 
 
 def _without_mask(schema: dict) -> dict:
-    """A schema without what the field mask adds (see the digests above)."""
+    """A schema without what the field mask adds (see the digests above), the Row traces and the electrode slots
+    (matrix.slots, both templates, 2026-12-24)."""
 
     schema = json.loads(json.dumps(schema))
     del schema["x-error-codes"], schema["x-warning-codes"]
     matrix = schema["properties"]["matrix"]
     matrix["properties"].pop("mask", None)
-    matrix["description"] = matrix["description"].replace("; optional: mask.", ".")
+    matrix["properties"].pop("slots", None)
+    matrix["properties"].pop("slot_width_mm", None)
+    matrix["description"] = matrix["description"].replace("; optional: mask, slots, slot_width_mm.", ".").replace("; optional: slots, slot_width_mm.", ".")
     routing = schema["properties"]["routing"]
     routing["properties"].pop("row_sides", None)
     routing["description"] = routing["description"].replace("; optional: row_sides.", ".")
     schema["x-cross-field-rules"] = [
-        rule for rule in schema["x-cross-field-rules"] if not rule.startswith(("matrix.mask", "routing.row_sides"))
+        rule for rule in schema["x-cross-field-rules"] if not rule.startswith(("matrix.mask", "routing.row_sides", "matrix.slots"))
     ]
     return schema
 
@@ -205,7 +208,8 @@ class MaskNormalizationTests(unittest.TestCase):
         design = check_design({"matrix": {"rows": 3, "columns": 5}})["design"]
         design["matrix"]["mask"] = TRIANGLE
         self.assertEqual([(issue["code"], issue["field"]) for issue in validate_design(design)["errors"]], [("E_UNKNOWN_FIELD", "matrix.mask")])
-        self.assertEqual(OPTIONAL_FIELDS, ("matrix.mask", "routing.row_sides"))
+        # ... and the electrode slots on both templates (engine.slots, 2026-12-24).
+        self.assertEqual(OPTIONAL_FIELDS, ("matrix.mask", "routing.row_sides", "matrix.slots", "matrix.slot_width_mm"))
         self.assertEqual(MASK_TEMPLATES, frozenset({SURFACE}))
 
     def test_mask_issues_are_capped(self) -> None:
@@ -280,7 +284,8 @@ class MaskIdentityTests(unittest.TestCase):
         self.assertEqual(template_identity(surface_bus), {"template": "surface-matrix/1", "row_bus": ROW_BUS_VERSION})
         self.assertEqual(ROW_BUS_VERSION, "diagonal-bus/11")
         self.assertEqual(template_identity(check_design({"routing": {"row_sides": "channel"}})["design"]), {})
-        self.assertEqual(IDENTITY_EXTRAS, ("template", "mask", "row_bus"))
+        # ... and "slots" for a slotted design (engine.slots, 2026-12-24).
+        self.assertEqual(IDENTITY_EXTRAS, ("template", "mask", "row_bus", "slots"))
 
     def test_the_exporter_names_the_identity_extras(self) -> None:
         masked, plain = generate_design(_surface(3, 5, TRIANGLE)), generate_design(_surface(3, 5))
@@ -330,7 +335,7 @@ class MaskSchemaTests(unittest.TestCase):
             "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 64}},
         })
         self.assertIn("one [first, last] pair of 1-based COL indices per row", mask["description"])
-        self.assertEqual(schema["description"], "matrix section: rows, columns, pitch_x_mm, pitch_y_mm, taxel_width_mm, taxel_height_mm; optional: mask.")
+        self.assertEqual(schema["description"], "matrix section: rows, columns, pitch_x_mm, pitch_y_mm, taxel_width_mm, taxel_height_mm; optional: mask, slots, slot_width_mm.")
         limits = input_limits(surface)["matrix.mask"]
         self.assertEqual((limits["type"], limits["default"], limits["aliases"], limits["nullable"]), ("mask", None, [], True))
         self.assertEqual((limits["min_items"], limits["max_items"], limits["index_minimum"], limits["index_maximum"]), (1, 64, 1, 64))

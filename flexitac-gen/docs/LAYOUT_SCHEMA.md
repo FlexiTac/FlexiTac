@@ -168,7 +168,20 @@ contact positions 1..N).
 
 `points` is the outer ring and `cutouts` the routed slots (a Column board
 with two fan-out lanes has one, with `outline.outline_fillet_radius_mm`
-corners).  A board is built tail down: the tail with its
+corners).  A slotted design's boards (`matrix.slots`, [electrode
+slots](API.md#electrode-slots-matrixslots)) append their electrode slots to
+`cutouts`, round-ended capsules between neighbouring electrodes, and count
+them in `electrode_slots` (the last cutouts; absent without slots), with
+`construction.electrode_slots` (`version`, `count`, `width` `maximum` or
+`custom`, `width_mm` [narrowest, widest], `copper_clearance_mm`,
+`minimum_width_mm`, `maximum_piece_mm`, `bridge_mm`, `coverlay`: one
+coverlay window over the field, `field_window_merged` where the board had a
+window per electrode); their DRC adds `copper_to_slot` (at least 0.3 mm,
+JLCPCB's copper to slots, `E_SLOT_CLEARANCE`; the routed cutouts keep
+`copper_to_cutout`), `electrode_slot_width` (at least 0.2 mm,
+`E_SLOT_WIDTH`) and `electrode_slot_end_radius` (round ends, `E_SLOT_END`),
+and `active_field_margin`, `concave_fillet_radius` and the coverlay
+openings' cutout rule leave them out.  A board is built tail down: the tail with its
 `connector.tail_tip_corner_radius_mm` tip corners; on the Column board the
 fan-out envelope, the two outer routes offset outward by half the wider of
 their two widths (the finger width), `routing.copper_to_edge_mm` and
@@ -1161,6 +1174,10 @@ HTTP and CLI codes are in [API.md](API.md).
 | `E_MASK_DISCONNECTED` | input | Two consecutive rows share no column (`matrix.mask[i]` of the lower one). |
 | `E_MASK_COLUMN_EMPTY` | input | A column has no taxel: the mask spans every column of `matrix.columns`. |
 | `E_MASK_COLUMN_GAP` | input | A column's taxels are not consecutive rows. |
+| `E_SLOTS_TYPE` | request | `matrix.slots` is not `true`, `false` or `null`. |
+| `E_SLOTS_WIDTH` | request | `matrix.slot_width_mm` is not a number of 0.2-10 mm or `null`. |
+| `E_SLOTS_WIDTH_ALONE` | input | `matrix.slot_width_mm` is set without `matrix.slots` `true`. |
+| `E_SLOTS_GAP` | input | `matrix.slots` is `true` but an electrode gap (pitch less electrode width, on either board) is narrower than the slot (`matrix.slot_width_mm`, else the narrowest, 0.2 mm) plus 0.3 mm to the copper on each side (0.8 mm for the narrowest; [API.md](API.md#electrode-slots-matrixslots)). |
 | `E_ROW_SIDES` | input | `routing.row_sides` is not `left`, `right`, `both` or `channel`; absent or `null` is the template's default (generic: `both`, or `channel` for opposite tails or a single row or column; surface: the straight Row channel). |
 | `E_ROW_BUS_TAILS` | input | `routing.row_sides` `left`, `right` or `both` with `tail.row_side` opposite `tail.column_side`: the diagonal Row bus puts both tails on one side (field `routing.row_sides`; a quarter turn is `E_TAIL_SIDE_PARALLEL`; `channel` takes opposite tails). |
 | `E_BOARD_SIZE` | feasibility+drc | An outline exceeds the fabrication maximum (either orientation); the message lists verified bounds that fit. |
@@ -1190,6 +1207,9 @@ HTTP and CLI codes are in [API.md](API.md).
 | `E_STIFFENER_ZONE` | drc | The stiffened connector zone, or the straight flexible tail beyond it, is wrong. |
 | `E_OUTLINE_SELF_INTERSECTION` | drc | The outline or a cutout is not a simple polygon. |
 | `E_CUTOUT_OUTLINE` | drc | A routed slot is not inside the outline. |
+| `E_SLOT_CLEARANCE` | drc | Copper nearer than 0.3 mm to an electrode slot (`copper_to_slot`). |
+| `E_SLOT_WIDTH` | drc | An electrode slot is narrower than 0.2 mm (`electrode_slot_width`). |
+| `E_SLOT_END` | drc | An electrode slot does not end in a full round end (`electrode_slot_end_radius`). |
 | `E_CONCAVE_CORNER` | drc | An unfilleted or too tightly filleted concave outline corner. |
 | `E_NECK_WIDTH` | drc | The board is narrower than the tail between tail and body. |
 | `E_CONNECTIVITY` | drc | A net's tail and fan-out pieces do not join its contact, each other and its electrode, or an NC contact touches copper. |

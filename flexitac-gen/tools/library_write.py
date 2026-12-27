@@ -431,6 +431,11 @@ def controls(index_html: str) -> dict:
             step = attributes.get("step", "")
             out[key] = {"tag": "input", "default": js(float(round(value)) if step == "1" else value),
                         "min": attributes.get("min"), "max": attributes.get("max"), "step": step}
+        if "data-optional" in attributes:
+            # The fit's optional options (the electrode slots and their width, surface.fit.OPTIONAL_OPTIONS and
+            # OPTIONAL_NUMBERS): readOptions sends a select only off its default and the width only while Custom
+            # enables it, so the page's untouched request leaves them out (page_options).
+            out[key]["optional"] = True
         out[key]["disabled"] = "disabled" in attributes
     return out
 
@@ -446,12 +451,13 @@ def page_options(index_html: str, curved: bool = False) -> dict:
     gen.html (readOptions skips it; the review of 2026-11-05); a control with a data-flat number (the strain limit) its
     flat one, as the page sends it for a face that is not doubly curved, or, ``curved``, its own value, as the page
     sends it for a doubly curved selection (main.js strainLimit: 1 % on curved faces, the user's choice of 2026-11-17).
-    Which of the two a part's request takes is its selection's (part_options())."""
+    Which of the two a part's request takes is its selection's (part_options()).  A data-optional control (the electrode
+    slots, 2026-12-24) is left out: readOptions sends it only off its default."""
 
     found = controls(index_html)
     disabled = "min_pitch_mm" if found["objective"]["default"] == "fixed_pitch" else "pitch_mm"
     return {key: control["default"] if curved else control.get("flat", control["default"]) for key, control in found.items()
-            if key != disabled and (key in SYNCED or not control["disabled"])}
+            if key != disabled and (key in SYNCED or not control["disabled"]) and not control.get("optional")}
 
 
 def part_options(part: dict, mesh: bytes, flat: dict, curved: dict) -> dict:

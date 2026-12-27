@@ -874,7 +874,7 @@ TESTS_AND_DOCS = (
     m("T/doc-ci", "L13/M12", "README: CI described on Python versions the workflow does not run",
       ("README.md", "runs the suite on Python 3.9 and 3.12", "runs the suite on Python 3.8 and 3.12")),
     m("T/doc-test-count", "M12", "handoff: a stale test count",
-      ("claude/APP_HANDOFF.md", " tests in 55 modules", "0 tests in 55 modules")),
+      ("claude/APP_HANDOFF.md", " tests in 56 modules", "0 tests in 56 modules")),
     m("T/doc-mutation-summary", "M12", "handoff: a mutation summary that the catalogue does not give",
       ("claude/APP_HANDOFF.md", "3 equivalent (`E/F1-inputs`,", "4 equivalent (`E/F1-inputs`,")),
     m("F/stale-banner", "M4", "browser: the 'Form changed' banner is never shown",
@@ -1449,8 +1449,8 @@ MASKED_FIELD = (
     # M/fill-generic-allowed (shape fill accepted on the generic template) retired with section 26.16: CAD mode has no
     # generic template (M/sec26-cad-only-accepted refuses it again if it came back).
     m("M/web-payload-drops-mask", "mask P4", "Generate posts the form without the proposal's mask (the build is not the proposal's)",
-      (WEB, "    if (state.mask && state.design?.template_id === MASK_TEMPLATE) body.matrix = {mask: state.mask};\n",
-       "    if (false) body.matrix = {mask: state.mask};\n")),
+      (WEB, "    if (state.mask && state.design?.template_id === MASK_TEMPLATE) matrix.mask = state.mask;\n",
+       "    if (false) matrix.mask = state.mask;\n")),
     m("M/web-rows-edit-keeps-mask", "mask P4", "a rows or columns edit keeps the mask (it no longer has a span per row)",
       (WEB, '    if (target && ["rows", "columns"].includes(target.id)) clearMask(`${target.id} changed`);\n', "")),
     # The fixes of the P4 reviews: the reader caps the walk, the search does not depend on the placement or the
@@ -1715,7 +1715,7 @@ DIAGONAL += (
     m("M/rect-default-channel", "mask P5 sec18", "the generic default stays the straight Row channel (the default flip off)",
       (CORE, '    return "both"\n\n\ndef _opposite_tails(', '    return CHANNEL\n\n\ndef _opposite_tails(')),
     m("M/rect-generic-refused", "mask P5 sec18", "the generic template refuses routing.row_sides again (E_UNKNOWN_FIELD for both, left, right and channel)",
-      (CORE, '"routing.row_sides": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID})}', '"routing.row_sides": MASK_TEMPLATES}')),
+      (CORE, '    "routing.row_sides": frozenset({GENERIC_TEMPLATE_ID, SURFACE_TEMPLATE_ID}),\n', '    "routing.row_sides": MASK_TEMPLATES,\n')),
     # M/rect-fans-60 (the generic bus's fans at the standard profile's single 60-degree cap) retired with
     # P5-diagonal-bus.md section 20: the generic bus has CAD mode's rule set (M/sec20-* below).
     m("M/rect-channel-ignored", "mask P5 sec18", "routing.row_sides channel is taken for a side of the bus (the straight channel is never built)",
@@ -1928,7 +1928,7 @@ FIELD_FIT = (
     # M/web-row-sides-on-generic (the form sends routing.row_sides on the generic template) retired with
     # P5-diagonal-bus.md section 18, which sends it there: M/rect-web-row-sides-surface-only is its inverse.
     m("M/web-row-sides-kept", "mask P5e", "a design without routing.row_sides leaves the form's Row traces as they were (a board proposal builds a bus)",
-      (WEB, '      rowSides: routing.row_sides ?? "channel"\n', "      rowSides: routing.row_sides\n")),
+      (WEB, '      rowSides: routing.row_sides ?? "channel",\n', "      rowSides: routing.row_sides,\n")),
     # M/web-containment-on-rectangle (Containment enabled on the Rectangular board rules) retired with section 26.16: no
     # Board rules.
     m("M/web-flat-unclipped", "mask P5e", "the flat view draws the boards solid everywhere (the parts off the surface are not told apart)",
@@ -4800,6 +4800,53 @@ ROTATION_DEFAULT = (
       killers=("test_library.", "test_surface_web.")),
 )
 MUTANTS += ROTATION_DEFAULT
+
+# The electrode slots (engine.slots, matrix.slots; the user's request of 2026-12-24): none by default, a 0.4 mm slot and
+# JLCPCB's 0.3 mm copper to slots on each side, so a 1 mm electrode gap (2.0 mm pitch at fill 0.5).
+SLOTS = (
+    m("S/slots-no-clearance", "2026-12-24 slots", "the widest slot fills the whole electrode gap (no 0.3 mm to the copper on either side)",
+      ("engine/slots.py", "    return round6(gap - 2 * COPPER_CLEARANCE_MM)\n", "    return round6(gap)\n"),
+      killers=("test_slots.",)),
+    m("S/slots-nonplated-clearance", "2026-12-24 slots", "the slots take JLC's 0.2 mm around non-plated slots, not the laser outline's 0.3 mm (the smallest pitch at fill 0.5 drops to 1.2 mm)",
+      ("engine/slots.py", "COPPER_CLEARANCE_MM = 0.3\n", "COPPER_CLEARANCE_MM = 0.2\n"), killers=("test_slots.",)),
+    m("S/slots-narrow-minimum", "2026-12-24 slots", "the narrowest slot 0.1 mm (the smallest pitch at fill 0.5 drops to 1.0 mm)",
+      ("engine/slots.py", "MIN_WIDTH_MM = 0.2\n", "MIN_WIDTH_MM = 0.1\n"), killers=("test_slots.",)),
+    m("S/slots-not-in-identity", "2026-12-24 slots", "a slotted design builds under the unslotted design's identity extras",
+      (CORE, '        identity["slots"] = SLOT_VERSION\n', "        pass\n"), killers=("test_slots.",)),
+    m("S/slots-false-kept", "2026-12-24 slots", "matrix.slots false is kept in the design (its build id moves)",
+      (CORE, "    if raw is False:\n        report[\"values_normalized\"].append(",
+       "    if raw is False:\n        design[\"matrix\"][\"slots\"] = False\n        report[\"values_normalized\"].append("),
+      killers=("test_slots.",)),
+    m("S/slots-width-ignored", "2026-12-24 slots", "a custom slot width is cut as the widest slot",
+      (CORE, '        width = design["matrix"].get("slot_width_mm")\n', "        width = None\n"), killers=("test_slots.",)),
+    m("S/slots-width-alone", "2026-12-24 slots", "a slot width without the slots is kept (and cuts nothing): neither the normalizer nor validation refuses it",
+      (CORE, '    elif design["matrix"].get("slots") is not True:\n        errors.append(_issue("E_SLOTS_WIDTH_ALONE"',
+       '    elif False:\n        errors.append(_issue("E_SLOTS_WIDTH_ALONE"'),
+      (CORE, "    elif width is not None and slots is not True:\n", "    elif False:\n"), killers=("test_slots.",)),
+    m("S/slots-in-margin", "2026-12-24 slots", "the active-field margin counts the electrode slots (every slotted board fails it)",
+      (DRC, "    margin_edges = list(edges)  # the active-field margin: the outline and the routed cutouts, not the electrode slots\n",
+       "    margin_edges = edges  # the active-field margin: the outline and the routed cutouts, not the electrode slots\n"),
+      killers=("test_slots.",)),
+    m("S/slots-drc-as-cutouts", "2026-12-24 slots", "the DRC measures the slots as routed cutouts (copper_to_slot measures none)",
+      (DRC, '        edges += [(start, end, "slot") for start, end in polygon_edges(cutout)]\n',
+       '        edges += [(start, end, "cutout") for start, end in polygon_edges(cutout)]\n'), killers=("test_slots.",)),
+    m("S/slots-coverlay-sliver", "2026-12-24 slots", "a slotted board keeps a coverlay window per electrode (the slots cut the bridges into slivers)",
+      ("engine/slots.py", "    merged = _merge_field_window(board, rules, axis)\n", "    merged = False\n"), killers=("test_slots.",)),
+    m("S/slots-square-ends", "2026-12-24 slots", "the slots end square (corners a tear starts from)",
+      ("engine/slots.py", "            ring = arc_polygon_rounded_rect(bounds, radius, rules.arc_step)\n",
+       "            ring = arc_polygon_rounded_rect(bounds, 0.0, rules.arc_step)\n"), killers=("test_slots.",)),
+    m("S/slots-fit-below-minimum", "2026-12-24 slots", "the fit takes slots at a fixed pitch below the smallest that takes them",
+      (FIT, "        if pitch < lowest - 1e-9:\n", "        if False:\n"), killers=("test_slots.",)),
+    m("S/slots-sent-at-default", "2026-12-24 slots", "the page sends slots none untouched (the Library's requests no longer the page's)",
+      (CAD_MAIN, '    if (control.hasAttribute("data-optional") && control.tagName === "SELECT" && control.value === controlDefault(control)) continue;\n', ""),
+      killers=("test_library.", "test_surface_web.")),
+    m("S/slots-form-dropped", "2026-12-24 slots", "the generator's form drops a proposal's slots (the map refuses the build as another design)",
+      (WEB, '      matrix.slots = true;\n', ""), killers=("test_mask_fit.",)),
+    m("S/slots-form-width-always", "2026-12-24 slots", "the generator's form sends the custom slot width under Maximum",
+      (WEB, '      if (value("slotWidthMode") === "custom") matrix.slot_width_mm = value("slotWidth");\n',
+       '      matrix.slot_width_mm = value("slotWidth");\n'), killers=("test_mask_fit.",)),
+)
+MUTANTS += SLOTS
 
 
 # --------------------------------------------------------------------------

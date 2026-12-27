@@ -187,7 +187,15 @@
                  (or the channel for a single row or column), the surface template's the channel. -->
             <div class="two-col" id="rowSidesRow">
               <div class="field"><div class="field-head"><label for="rowSides">Row traces</label></div><select id="rowSides" name="row_sides" data-field="routing.row_sides"><option value="channel">Straight channel</option><option value="both">Diagonal, both sides</option><option value="left">Diagonal, left</option><option value="right">Diagonal, right</option></select></div>
-              <span aria-hidden="true"></span>
+              <!-- The electrode slots (matrix.slots, engine.slots; the user's request of 2026-12-24): app.js formBody sends
+                   matrix.slots true for "between"; setForm takes a Gen by Surface proposal's. -->
+              <div class="field"><div class="field-head"><label for="slots">Electrode slots</label></div><select id="slots" name="slots" data-field="matrix.slots" title="Laser-cut slots between neighbouring electrodes on both boards, as on the original FlexiTac pad: at least 0.2 mm wide and 0.3 mm from the copper (JLCPCB's copper to slots for the laser-cut outline), so each electrode gap (pitch less electrode) must be at least 0.8 mm."><option value="none">None</option><option value="between">Between electrodes</option></select></div>
+            </div>
+            <!-- The slots' width (matrix.slot_width_mm, engine.slots): Maximum, each slot the widest its gap allows (the
+                 field left out), or Custom, the width beside it (sent); app.js syncSlotWidth enables them with the slots. -->
+            <div class="two-col" id="slotWidthRow">
+              <div class="field"><div class="field-head"><label for="slotWidthMode">Slot width</label></div><select id="slotWidthMode" name="slot_width_mode" disabled title="Maximum: each slot as wide as its electrode gap allows, the gap less 0.3 mm to the copper on each side. Custom: one width for every slot, at least 0.2 mm and at most that maximum."><option value="maximum">Maximum</option><option value="custom">Custom</option></select></div>
+              <div class="field"><div class="field-head"><label for="slotWidth">Custom slot width</label></div><input id="slotWidth" name="slot_width_mm" data-field="matrix.slot_width_mm" type="number" inputmode="decimal" disabled /></div>
             </div>
             <p class="hint" id="rowSidesHint">Diagonal: each row trace runs as a slant from its row's end beside the field, so the board is narrowest at the tip; both boards share one outline down to their tails, which leave one bottom edge, stacked (the Row tail on the centred Column tail; they part to their own connectors). With both sides the Row pins fold (ROW_01, 03, …, 04, 02). It is built with Gen by Surface's rules (0.5 mm field margin, up to 64 columns, tails from 7.5 mm). Straight channel: the row traces run in one channel beside the field, the Row pins in order (up to 32 columns, tails from 7.0 mm).</p>
           </section>
@@ -361,6 +369,17 @@
                 <div class="cad-grid">
                   <div class="cad-field"><label for="cadPitch">Pitch (mm)</label><input type="number" id="cadPitch" data-option="pitch_mm" value="2.0" min="0.6" max="10" step="0.01" inputmode="decimal" /></div>
                   <div class="cad-field"><label for="cadFill">Electrode fill (width / pitch)</label><input type="number" id="cadFill" data-option="fill" value="0.5" min="0.05" max="0.95" step="0.01" inputmode="decimal" /></div>
+                  <!-- The electrode slots (engine.slots, the user's request of 2026-12-24): none by default; main.js syncSlots
+                       writes the smallest pitch that takes them at the fill into the second option and disables it below;
+                       data-optional: its default, None, is not sent (surface.fit.OPTIONAL_OPTIONS), so a fit without slots
+                       is the request it was.  Slot width: Maximum (each slot the widest its gap allows, sent as nothing;
+                       at a fixed pitch the option names it) or Custom (#cadSlotWidth, sent as slot_width_mm while enabled,
+                       surface.fit.OPTIONAL_NUMBERS); main.js syncSlots enables them with the slots. -->
+                  <div class="cad-field"><label for="cadSlots">Electrode slots</label>
+                    <select id="cadSlots" data-option="slots" data-optional title="Laser-cut slots between neighbouring electrodes on both boards, as on the original FlexiTac pad, so each strip bends on its own: at least 0.2 mm wide and 0.3 mm from the copper (JLCPCB's copper to slots for the laser-cut outline), so the electrode gap (pitch less electrode) must be at least 0.8 mm."><option value="none" selected>None</option><option value="between">Between electrodes (pitch ≥ 1.60 mm)</option></select></div>
+                  <div class="cad-field"><label for="cadSlotWidthMode">Slot width</label>
+                    <select id="cadSlotWidthMode" disabled title="Maximum: each slot as wide as its electrode gap allows, the gap less 0.3 mm to the copper on each side. Custom: one width for every slot, at least 0.2 mm and at most that maximum."><option value="maximum" selected>Maximum</option><option value="custom">Custom</option></select></div>
+                  <div class="cad-field"><label for="cadSlotWidth">Custom slot width (mm)</label><input type="number" id="cadSlotWidth" data-option="slot_width_mm" data-optional value="0.4" min="0.2" max="10" step="0.01" inputmode="decimal" disabled /></div>
                   <div class="cad-field"><label for="cadRowSides">Row traces</label>
                     <select id="cadRowSides" data-option="row_sides" title="With Field only: the sides the row traces take beside the field, seen from outside (looking at the part) with the tails down; the Row FPC preview shows its copper side, so there they appear mirrored. Both alternates the rows (the narrowest tip; the Row pins fold), Left or Right puts every row trace on that side. Under Whole board the Row traces run in a straight channel."><option value="both">Both</option><option value="left">Left</option><option value="right">Right</option><option value="channel" disabled>Straight channel (Whole board)</option></select></div>
                   <div class="cad-field"><label for="cadTailExtension">Tail past base edge (mm)</label><input type="number" id="cadTailExtension" data-option="tail_extension_mm" value="20" min="6.5" max="72.5" step="0.5" inputmode="decimal" title="How far the tails' ends lie past the base edge, 6.5-72.5 mm. With Field only both tails end there, or farther when the Row bus already reaches farther past the edge (the proposal card says)." /></div>

@@ -639,7 +639,12 @@ class WebClientTests(unittest.TestCase):
         body = re.search(r"function formBody\(\) \{(.*?)\n  \}", self.app, re.S)
         self.assertIsNotNone(body)
         self.assertIn("const body = payload();", body.group(1))
-        self.assertIn("if (state.mask && state.design?.template_id === MASK_TEMPLATE) body.matrix = {mask: state.mask};", body.group(1))
+        # The proposal's mask and, since 2026-12-24, the electrode slots (matrix.slots) and their custom width
+        # (matrix.slot_width_mm, only with Slot width Custom) go in one matrix section.
+        self.assertIn("if (state.mask && state.design?.template_id === MASK_TEMPLATE) matrix.mask = state.mask;", body.group(1))
+        self.assertIn('if (value("slots") === "between") {\n      matrix.slots = true;\n'
+                      '      if (value("slotWidthMode") === "custom") matrix.slot_width_mm = value("slotWidth");\n    }', body.group(1))
+        self.assertIn("if (Object.keys(matrix).length) body.matrix = matrix;", body.group(1))
         self.assertIn('const MASK_TEMPLATE = "surface_matrix_v1";', self.app)
         self.assertIn("const payloadText = () => JSON.stringify(formBody());", self.app)
         self.assertIn("    const sent = formBody();\n", self.app)

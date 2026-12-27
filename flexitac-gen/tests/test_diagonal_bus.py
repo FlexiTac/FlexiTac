@@ -3438,7 +3438,8 @@ class ContractTests(unittest.TestCase):
         plain = generate_design(_request(5, 5, sides="left"))
         straight = generate_design(_request(5, 5, sides=None))
         self.assertEqual(ROW_BUS_VERSION, "diagonal-bus/11")
-        self.assertEqual(IDENTITY_EXTRAS, ("template", "mask", "row_bus"))
+        # ... and "slots" for a slotted design (engine.slots, 2026-12-24).
+        self.assertEqual(IDENTITY_EXTRAS, ("template", "mask", "row_bus", "slots"))
         self.assertEqual(template_identity(masked["design"]), {"template": "surface-matrix/1", "mask": "field-mask/1", "row_bus": ROW_BUS_VERSION})
         self.assertEqual(template_identity(plain["design"]), {"template": "surface-matrix/1", "row_bus": ROW_BUS_VERSION})
         self.assertEqual(template_identity(straight["design"]), {"template": "surface-matrix/1"})

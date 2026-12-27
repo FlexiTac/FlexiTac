@@ -1217,11 +1217,20 @@ class FitOptionTests(unittest.TestCase):
                 current = attributes["data-option"]
                 options[current] = (tag, attributes)
                 choices[current] = []
+            elif tag in ("select", "input"):
+                current = None  # a control of the page's own (the slot width's Maximum or Custom), no fit option
             elif tag == "option" and current is not None and options[current][0] == "select" and "disabled" not in attributes:
                 # A disabled option is a display state, never chosen nor sent (Row traces' "Straight channel" under
                 # Whole board, the P5d/P5e repair).
                 choices[current].append(attributes.get("value"))
-        self.assertTrue(set(options) <= set(fit.DEFAULT_OPTIONS), sorted(set(options) - set(fit.DEFAULT_OPTIONS)))
+        # Every control a fit option: a defaulted one, or an optional one (fit.OPTIONAL_OPTIONS and OPTIONAL_NUMBERS, the
+        # electrode slots and their width of 2026-12-24) whose control is marked data-optional (main.js readOptions sends
+        # a select only off its default, the width only while enabled).
+        optional = set(fit.OPTIONAL_OPTIONS) | set(fit.OPTIONAL_NUMBERS)
+        known = set(fit.DEFAULT_OPTIONS) | optional
+        self.assertTrue(set(options) <= known, sorted(set(options) - known))
+        self.assertEqual({key for key, (_, attributes) in options.items() if "data-optional" in attributes}, set(options) & optional)
+        self.assertIn('if (control.hasAttribute("data-optional") && control.tagName === "SELECT" && control.value === controlDefault(control)) continue;', main)
         # No control for what CAD mode fits with and no longer chooses (P5-diagonal-bus.md section 26.16: the field
         # follows the selected area; rectangles and the generic template are the rectangular mode's).
         self.assertFalse(set(options) & set(fit.CAD_ONLY), sorted(set(options) & set(fit.CAD_ONLY)))
@@ -1243,12 +1252,24 @@ class FitOptionTests(unittest.TestCase):
                         allowed = re.search(r"must be one of (.+)\.$", str(error))
                         self.assertIsNotNone(allowed, str(error))
                         self.assertEqual(sorted(choices[key]), sorted(allowed.group(1).split(", ")))
-                    self.assertEqual(choices[key][0], fit.DEFAULT_OPTIONS[key], "the first choice is the server's default")
+                    if key in fit.OPTIONAL_OPTIONS:
+                        # Its first choice is the default, which the fit leaves out of the options it echoes.
+                        self.assertEqual(choices[key][0], fit.OPTIONAL_OPTIONS[key][0])
+                        self.assertNotIn(key, fit.parse_options({key: choices[key][0]}))
+                    else:
+                        self.assertEqual(choices[key][0], fit.DEFAULT_OPTIONS[key], "the first choice is the server's default")
                 else:
                     # The defaults are the server's (main.js lowers Max columns to the form limits of the template),
                     # but Max rows and Max columns: the user's default of 2026-10-30 (main.js FIT_DEFAULT_MAX, 32), within
                     # the server's default, which stays their maximum.
                     value = float(attributes["value"])
+                    if key in fit.OPTIONAL_NUMBERS:
+                        # The custom slot width: disabled (sent only with Slot width Custom), the fit's range, and the
+                        # fit takes it with the slots.
+                        self.assertIn("disabled", attributes)
+                        self.assertEqual((float(attributes["min"]), float(attributes["max"])), fit.OPTIONAL_NUMBERS[key])
+                        self.assertEqual(fit.parse_options({"slots": "between", key: value})[key], value)
+                        continue
                     if key in ("max_rows", "max_columns"):
                         self.assertEqual(value, float(_js_constant(main, "FIT_DEFAULT_MAX")))
                         self.assertEqual(float(attributes["max"]), fit.DEFAULT_OPTIONS[key])

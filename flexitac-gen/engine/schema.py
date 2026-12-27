@@ -43,6 +43,7 @@ from .core import (
 )
 from .diagonal import CHANNEL, COLUMN_V_CAP_DEG, REGULAR_TURN_DEG, ROW_BUS_VERSION, ROW_SIDES, SIDE_STRAIGHTEN_MM
 from .geometry import round6
+from .slots import COPPER_CLEARANCE_MM as SLOT_CLEARANCE_MM, MAX_WIDTH_MM as SLOT_MAX_WIDTH_MM, MIN_WIDTH_MM as SLOT_MIN_WIDTH_MM, SLOT_VERSION
 from .profile import SURFACE_TEMPLATE_ID, copper_weight_oz, fabrication_minimum, load_profile, profile_template
 
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
@@ -93,6 +94,16 @@ ERROR_CODES: dict[str, tuple[str, str]] = {
     "E_MASK_DISCONNECTED": ("input", "Two consecutive rows share no column (field matrix.mask[i], the lower row)."),
     "E_MASK_COLUMN_EMPTY": ("input", "A column has no taxel: the mask must span every column of matrix.columns."),
     "E_MASK_COLUMN_GAP": ("input", "A column's taxels are not consecutive rows."),
+    # The electrode slots (matrix.slots, engine.slots).
+    "E_SLOTS_TYPE": ("request", "matrix.slots is not true, false or null."),
+    "E_SLOTS_WIDTH": ("request", f"matrix.slot_width_mm is not a number of {SLOT_MIN_WIDTH_MM:g}-{SLOT_MAX_WIDTH_MM:g} mm or null."),
+    "E_SLOTS_WIDTH_ALONE": ("input", "matrix.slot_width_mm is set without matrix.slots true."),
+    "E_SLOTS_GAP": (
+        "input",
+        "matrix.slots is true but an electrode gap (pitch less electrode width, on either board) is narrower than the "
+        f"slot (matrix.slot_width_mm, or the narrowest, {SLOT_MIN_WIDTH_MM:g} mm) plus {SLOT_CLEARANCE_MM:g} mm to the "
+        "copper on each side.",
+    ),
     # The Row traces (routing.row_sides): the diagonal Row bus or the straight Row channel.
     "E_ROW_SIDES": (
         "input",
@@ -140,6 +151,9 @@ ERROR_CODES: dict[str, tuple[str, str]] = {
     "E_STIFFENER_ZONE": ("drc", "The stiffened connector zone or the straight flexible tail beyond it is wrong."),
     "E_OUTLINE_SELF_INTERSECTION": ("drc", "The outline is not a simple polygon."),
     "E_CUTOUT_OUTLINE": ("drc", "A routed slot is not inside the outline."),
+    "E_SLOT_CLEARANCE": ("drc", f"Copper nearer than {SLOT_CLEARANCE_MM:g} mm to an electrode slot (engine.slots)."),
+    "E_SLOT_WIDTH": ("drc", f"An electrode slot narrower than {SLOT_MIN_WIDTH_MM:g} mm (engine.slots)."),
+    "E_SLOT_END": ("drc", "An electrode slot does not end in a full round end (engine.slots)."),
     "E_CONCAVE_CORNER": ("drc", "An unfilleted or too tightly filleted concave outline corner."),
     "E_NECK_WIDTH": ("drc", "The board is narrower than the tail between tail and body."),
     "E_CONNECTIVITY": ("drc", "A net's tail and fan-out pieces do not join its contact, each other and its electrode, or an NC contact touches copper."),
@@ -364,6 +378,26 @@ def field_specs(profile: Mapping[str, Any] | None = None) -> dict[str, dict[str,
                 "column is used. Inactive positions have no crossing and read 0; null or the full rectangle is the unmasked field."
             ),
         }
+    # The electrode slots: optional on both templates, no default (absent, null or false: none).
+    specs["matrix.slots"] = {
+        "type": "boolean", "nullable": True,
+        "description": (
+            f"Electrode slots ({SLOT_VERSION}): true cuts a slot between every two neighbouring electrodes of both boards, "
+            "as the original FlexiTac pad has them, so each electrode strip bends on its own. Each slot is centred in its "
+            f"gap with {SLOT_CLEARANCE_MM:g} mm (JLCPCB's copper to slots for the laser-cut outline) to the copper on both "
+            f"sides, at least {SLOT_MIN_WIDTH_MM:g} mm wide (by default the widest the gap allows; matrix.slot_width_mm), "
+            "with round ends, along the length the two electrodes share; longer than 31 mm it is split by 1 mm bridges. "
+            "False, null or absent: no slots (the key is left out of the design, so its build id holds)."
+        ),
+    }
+    specs["matrix.slot_width_mm"] = {
+        "type": "number", "unit": "mm", "nullable": True, "minimum": SLOT_MIN_WIDTH_MM, "maximum": SLOT_MAX_WIDTH_MM, "step": step,
+        "description": (
+            "Electrode slot width (mm), with matrix.slots true: one width for every slot of both boards, at most each "
+            f"electrode gap less {SLOT_CLEARANCE_MM:g} mm on both sides (E_SLOTS_GAP). Null or absent: each slot is the "
+            "widest its gap allows (the default)."
+        ),
+    }
     if bus is not None:
         # The straight Row channel's own bounds (this profile's) where the bus's differ.
         specs["matrix.columns"]["channel"] = {"maximum": channel_most}
@@ -445,6 +479,12 @@ def cross_field_rules(profile: Mapping[str, Any]) -> list[str]:
             "(E_MASK_COLUMN_EMPTY) and each column's taxels are consecutive rows (E_MASK_COLUMN_GAP). The full rectangle is "
             "normalized away (the unmasked design)."
         )
+    rules.append(
+        f"matrix.slots true needs both electrode gaps (matrix.pitch_x_mm - matrix.taxel_width_mm and matrix.pitch_y_mm - "
+        f"matrix.taxel_height_mm) of at least the slot (matrix.slot_width_mm, else the narrowest, {SLOT_MIN_WIDTH_MM:g} mm) "
+        f"+ 2 x {SLOT_CLEARANCE_MM:g} mm ({round6(SLOT_MIN_WIDTH_MM + 2 * SLOT_CLEARANCE_MM):g} mm for the narrowest) "
+        "(E_SLOTS_GAP); matrix.slot_width_mm needs matrix.slots true (E_SLOTS_WIDTH_ALONE)."
+    )
     rules.append(
         f"routing.row_sides, when set, is one of {', '.join(map(repr, ROW_SIDES_VALUES))} (E_ROW_SIDES); "
         f"{', '.join(map(repr, ROW_SIDES))} need tail.row_side equal to tail.column_side (opposite sides: E_ROW_BUS_TAILS)."
@@ -549,6 +589,9 @@ def _json_schema(spec: Mapping[str, Any]) -> dict[str, Any]:
         schema["type"] = [kind, "null"] if spec.get("nullable") else kind
         schema["minimum"] = spec["minimum"]
         schema["maximum"] = spec["maximum"]
+        return schema
+    if kind == "boolean":
+        schema["type"] = ["boolean", "null"] if spec.get("nullable") else "boolean"
         return schema
     if kind == "mask":
         # Draft 2020-12 "integer" accepts 3.0, as the engine does.
