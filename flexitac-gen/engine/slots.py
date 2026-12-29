@@ -25,9 +25,12 @@ plus the clearance on both sides.
 The construction.  On each board the electrodes are parallel; every two neighbours (across the field) get one
 slot, centred in the gap between them.  It runs along the length the two electrodes share, ending the clearance
 short of the shorter one's end (where traces leave), with full round ends (a capsule: no corner for a tear to
-start from, and a laser cut follows it as a curve).  A slot longer than :data:`MAX_SEGMENT_MM` is split into
-equal pieces joined by :data:`BRIDGE_MM` bridges (the original pad's 63 mm slots are two 31 mm pieces).  Each
-piece is then checked against every copper feature of the board; a piece nearer than the clearance to one is
+start from, and a laser cut follows it as a curve).  In a rectangular field a slot longer than
+:data:`MAX_SEGMENT_MM` (4 cm) is split into equal pieces joined by :data:`BRIDGE_MM` bridges, which hold the strips
+together (the original pad's 63 mm slots are two 31 mm pieces); every slot of a board has them at the same places.
+In any other field (a masked one) no slot has a bridge, however long: the electrodes differ in length there, so the
+bridges would lie at uneven places and disturb the signal (the user's decision of 2026-12-28).  Each piece is then
+checked against every copper feature of the board; a piece nearer than the clearance to one is
 shortened from that end, and a piece shorter than :data:`MIN_LENGTH_MM` is dropped.  The slots are appended to
 ``outline.cutouts`` (so every export and the outline checks take them), ``outline.electrode_slots`` counts them
 (the last cutouts), and ``construction.electrode_slots`` records the rule.  The whole-board DRC checks the
@@ -44,9 +47,10 @@ from .drc import _Item
 from .geometry import anchored_rect, arc_polygon_rounded_rect, band_ring, rect_bounds, round6
 from .layout import Rules, board_metrics
 
-# /2: 0.3 mm to the copper (2026-12-26); /1 was the unpublished previews of 2026-12-24 (0.2 mm), so a build id
-# downloaded from them names other slots than the same design's build now.
-SLOT_VERSION = "electrode-slots/2"
+# In the build identity of a slotted design, so files of the same name have the same slots.  /3 (2026-12-28): bridges in
+# rectangular fields only, over 40 mm; /2 (2026-12-26, published): 0.3 mm to the copper, every slot over 31 mm bridged;
+# /1 (2026-12-24, previews only): 0.2 mm to the copper.
+SLOT_VERSION = "electrode-slots/3"
 # JLC's copper to slots for the laser-cut outline (see the module docstring; the original pad has 0.2 mm).
 COPPER_CLEARANCE_MM = 0.3
 # The narrowest slot (JLC sets no width): open by 0.1 mm at the 0.1 mm outline tolerance.
@@ -55,9 +59,9 @@ MIN_WIDTH_MM = 0.2
 MAX_WIDTH_MM = 10.0
 # A slot shorter than this is not cut.
 MIN_LENGTH_MM = 1.0
-# Longer slots are split into pieces of at most this length joined by bridges (the original pad: 31 mm pieces,
-# a 0.87 mm bridge).
-MAX_SEGMENT_MM = 31.0
+# A rectangular field's longer slots are split into pieces of at most this length joined by bridges (the user's 4 cm of
+# 2026-12-28; the original pad: 63 mm slots in two pieces, a 0.87 mm bridge).
+MAX_SEGMENT_MM = 40.0
 BRIDGE_MM = 1.0
 # A piece too near a copper feature is shortened from that end in these steps.
 TRIM_STEP_MM = 0.1
@@ -156,9 +160,11 @@ def _clear_piece(axis: int, across: float, start: float, end: float, radius: flo
     return None
 
 
-def add_electrode_slots(board: dict[str, Any], profile: Mapping[str, Any], width: float | None = None) -> int:
+def add_electrode_slots(board: dict[str, Any], profile: Mapping[str, Any], width: float | None = None,
+                        bridged: bool = True) -> int:
     """Cut the slots between ``board``'s neighbouring electrodes (in its canonical frame, before it is turned to its
-    tail side), each ``width`` wide or (``None``) the widest its gap allows; the number cut.
+    tail side), each ``width`` wide or (``None``) the widest its gap allows; the number cut.  ``bridged``: a rectangular
+    field, whose slots over :data:`MAX_SEGMENT_MM` get bridges (false for a masked field: none).
     ``outline.electrode_slots`` and ``construction.electrode_slots`` record them."""
 
     rules = Rules(profile)
@@ -184,7 +190,7 @@ def add_electrode_slots(board: dict[str, Any], profile: Mapping[str, Any], width
         length = end - start
         if length < max(MIN_LENGTH_MM, cut) - _EPSILON:
             continue
-        count = max(1, math.ceil((length + BRIDGE_MM) / (MAX_SEGMENT_MM + BRIDGE_MM) - _EPSILON))
+        count = max(1, math.ceil((length + BRIDGE_MM) / (MAX_SEGMENT_MM + BRIDGE_MM) - _EPSILON)) if bridged else 1
         piece_length = (length - (count - 1) * BRIDGE_MM) / count
         for index in range(count):
             piece_start = start + index * (piece_length + BRIDGE_MM)
@@ -209,8 +215,8 @@ def add_electrode_slots(board: dict[str, Any], profile: Mapping[str, Any], width
         "width_mm": [round6(min(widths)), round6(max(widths))],
         "copper_clearance_mm": round6(copper_clearance),
         "minimum_width_mm": MIN_WIDTH_MM,
-        "maximum_piece_mm": MAX_SEGMENT_MM,
-        "bridge_mm": BRIDGE_MM,
+        "maximum_piece_mm": MAX_SEGMENT_MM if bridged else None,
+        "bridge_mm": BRIDGE_MM if bridged else None,
         "coverlay": "field_window_merged" if merged else "field_window",
     }
     board["metrics"] = board_metrics(board)

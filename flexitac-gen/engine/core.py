@@ -528,8 +528,9 @@ def _build_boards(design: Mapping[str, Any], profile: Mapping[str, Any]) -> dict
     if design["matrix"].get("slots") is True:
         # The electrode slots (engine.slots), cut in each board's own frame before it is turned to its tail side.
         width = design["matrix"].get("slot_width_mm")
-        add_electrode_slots(row_board, profile, width)
-        add_electrode_slots(column_board, profile, width)
+        rectangular = design["matrix"].get("mask") is None  # a full mask is normalized away
+        add_electrode_slots(row_board, profile, width, bridged=rectangular)
+        add_electrode_slots(column_board, profile, width, bridged=rectangular)
     apply_tail_side(row_board, design["tail"]["row_side"])
     apply_tail_side(column_board, design["tail"]["column_side"])
     apply_physical_assignment(row_board, column_board, design["role_mapping"])
@@ -1518,10 +1519,11 @@ def _svg_for_board(board: Mapping[str, Any]) -> str:
     active_outline = board["grid_registration"].get("active_outline")
     outline_attribute = "" if active_outline is None else f' data-active-outline="{_svg_points([x, flip - y] for x, y in active_outline)}"'
     outline_points = _svg_points(board["outline"]["points"])
-    cutouts = "".join(
-        f'<polygon class="cutout" points="{_svg_points(points)}"/>'
-        for points in board["outline"].get("cutouts", [])
-    )
+    # The electrode slots (engine.slots: the last cutouts) go over the copper: they lie within the field's coverlay window,
+    # whose fill hid them under it (the user's report of 2026-12-28).  The routed cutouts stay under the layers.
+    rings = [f'<polygon class="cutout" points="{_svg_points(points)}"/>' for points in board["outline"].get("cutouts", [])]
+    routed_count = len(rings) - board["outline"].get("electrode_slots", 0)
+    cutouts, slots = "".join(rings[:routed_count]), "".join(rings[routed_count:])
     stiffener = "".join(
         f'<polygon class="stiffener" points="{_svg_points(item["points"])}"/>'
         for item in board["layers"]["bottom_stiffener"]
@@ -1551,7 +1553,7 @@ def _svg_for_board(board: Mapping[str, Any]) -> str:
         ".pin1-marker{fill:#b42318}.view-label{fill:#20252b;font-family:sans-serif}"
         "</style>"
         f'<g transform="matrix(1 0 0 -1 0 {_svg_number(flip)})">'
-        f'<polygon class="outline" points="{outline_points}"/>{cutouts}{stiffener}{openings}{routes}{electrodes}{pads}{_pin1_marker(board)}'
+        f'<polygon class="outline" points="{outline_points}"/>{cutouts}{stiffener}{openings}{routes}{electrodes}{pads}{slots}{_pin1_marker(board)}'
         "</g>"
         f'<text class="view-label" x="{_svg_number(caption_x)}" y="{_svg_number(caption_y)}" font-size="{_svg_number(label_size)}">'
         f"{_SVG_LABEL}</text></svg>"

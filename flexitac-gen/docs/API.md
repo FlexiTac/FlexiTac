@@ -586,7 +586,7 @@ strip bends on its own.  `matrix.slots: true` cuts them on both templates
 (the user's request of 2026-12-24; `engine/slots.py`); `false`, `null` or
 absent cuts none and leaves the key out of the design, so every design
 without slots keeps its build id, and a slotted design adds `slots`
-(`electrode-slots/2`) to its [build identity](#build-identity).
+(`electrode-slots/3`) to its [build identity](#build-identity).
 
 - **The rules.**  JLCPCB's flex capabilities (read 2026-12-24) list
   copper to slots of at least 0.3 mm for the laser-cut outline, with a
@@ -615,15 +615,20 @@ without slots keeps its build id, and a slotted design adds `slots`
   each board's widest slot).
 - **The slots.**  One per gap between neighbouring electrodes, centred,
   along the length the two electrodes share less 0.3 mm at each end
-  (where the traces leave), with full round ends.  A slot longer than
-  31 mm is cut in equal pieces joined by 1 mm bridges (the original pad's
-  63 mm slots are two 31 mm pieces); a piece is shortened where any
-  copper comes nearer than 0.3 mm and dropped under 1 mm.  They are the
+  (where the traces leave), with full round ends.  In a rectangular field
+  a slot longer than 40 mm is cut in equal pieces of at most 40 mm joined
+  by 1 mm bridges, at the same places in every slot of the board (the
+  original pad's 63 mm slots are two 31 mm pieces).  In a
+  [masked](#field-mask-matrixmask) field no slot has a bridge, however
+  long: its electrodes differ in length, and bridges at uneven places
+  disturb the signal (the user's decision of 2026-12-28; until then every
+  slot over 31 mm had them, `electrode-slots/2`).  A piece is shortened
+  where any copper comes nearer than 0.3 mm and dropped under 1 mm.  They are the
   last entries of `outline.cutouts`, counted by `outline.electrode_slots`,
   described by `construction.electrode_slots` (`version`, `count`, `width`
   `maximum` or `custom`, `width_mm` [narrowest, widest],
   `copper_clearance_mm`, `minimum_width_mm`, `maximum_piece_mm`,
-  `bridge_mm`, `coverlay`), so the Gerber outline layer, the EasyEDA
+  `bridge_mm` (both `null` in a masked field), `coverlay`), so the Gerber outline layer, the EasyEDA
   project and the previews carry them, and the board's ORDER_NOTES say so.
 - **The coverlay.**  A slotted board has one coverlay window over the
   whole electrode field, as the original pad has (`coverlay`
@@ -667,7 +672,7 @@ form has *Electrode slots* beside *Row traces* and *Slot width* below.
 from engine import generate_design
 
 slotted = generate_design({"matrix": {"rows": 6, "columns": 5, "slots": True}})  # 2 mm pitch, 1 mm electrodes
-assert slotted["ok"] and slotted["manifest"]["slots"] == "electrode-slots/2"
+assert slotted["ok"] and slotted["manifest"]["slots"] == "electrode-slots/3"
 assert slotted["boards"]["row"]["outline"]["electrode_slots"] == 5
 assert slotted["boards"]["row"]["construction"]["electrode_slots"]["width_mm"] == [0.4, 0.4]  # the widest: 1 - 2 x 0.3
 custom = generate_design({"matrix": {"rows": 6, "columns": 5, "slots": True, "slot_width_mm": 0.3}})
@@ -733,7 +738,7 @@ generator, exporter, template, mask}`.  Designs without a mask (the full
 rectangle is normalized away) have no `mask` key, so their ids did not
 move; `field-mask/1` changes only for a fix of geometry that masked designs
 already build.  A slotted design ([electrode slots](#electrode-slots-matrixslots),
-`matrix.slots: true`) adds `slots` (`electrode-slots/2`); a design without
+`matrix.slots: true`) adds `slots` (`electrode-slots/3`); a design without
 slots has no `slots` key, so its id did not move.  A design built as the diagonal Row bus (`routing.row_sides`
 `left`, `right` or `both`; [diagonal Row bus](#diagonal-row-bus-routingrow_sides)) adds `row_bus`
 (`diagonal-bus/11`): `{design_sha256, profile_sha256, generator, exporter,
@@ -1021,6 +1026,9 @@ view in the Gerber frame**:
   reads "TOP VIEW · copper side · ▲ pin 1" and shrinks to fit narrow boards;
 - the other classes are `outline`, `cutout`, `stiffener`, `opening`,
   `electrode`, `pad` and `route`; there are no `width`/`height` attributes;
+  the [electrode slots](#electrode-slots-matrixslots) are the last `cutout`
+  polygons, drawn over the coverlay window and the copper (under them until
+  2026-12-28, where the window hid them);
 - each `polyline.route` carries its own `stroke-width`, the `width_mm` of its
   route piece (thin fan-out pieces, wide tail pieces); the style sheet sets
   no route width (until 2026-10-15 every route was drawn 0.254 mm wide).

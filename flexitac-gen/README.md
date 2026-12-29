@@ -535,8 +535,9 @@ generator form's *Electrode slots* and the design field `matrix.slots: true`
 cut one between every two neighbouring electrodes of both boards: centred,
 0.3 mm from the copper (JLCPCB's copper to slots for the laser-cut outline;
 the original pad has 0.2 mm; JLCPCB sets no slot width, the narrowest here
-is 0.2 mm), with round ends and 1 mm bridges every 31 mm, under one coverlay
-window over the field.  *Slot width* Maximum (the default) makes each slot
+is 0.2 mm), with round ends, under one coverlay window over the field.  In a
+rectangular field a slot over 40 mm gets a 1 mm bridge that holds the strips
+together; in a field of any other shape no slot has one.  *Slot width* Maximum (the default) makes each slot
 as wide as its gap allows (0.4 mm at 2 mm and fill 0.5; 0.8 mm for the
 original pad's 0.6 mm electrodes, which have 1.0 mm slots); Custom sets one
 width (`matrix.slot_width_mm`).  The electrode gap must be at least 0.8 mm:

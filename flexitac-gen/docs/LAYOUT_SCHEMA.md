@@ -174,7 +174,8 @@ slots](API.md#electrode-slots-matrixslots)) append their electrode slots to
 them in `electrode_slots` (the last cutouts; absent without slots), with
 `construction.electrode_slots` (`version`, `count`, `width` `maximum` or
 `custom`, `width_mm` [narrowest, widest], `copper_clearance_mm`,
-`minimum_width_mm`, `maximum_piece_mm`, `bridge_mm`, `coverlay`: one
+`minimum_width_mm`, `maximum_piece_mm`, `bridge_mm` (both null in a
+masked field, whose slots have no bridges), `coverlay`: one
 coverlay window over the field, `field_window_merged` where the board had a
 window per electrode); their DRC adds `copper_to_slot` (at least 0.3 mm,
 JLCPCB's copper to slots, `E_SLOT_CLEARANCE`; the routed cutouts keep

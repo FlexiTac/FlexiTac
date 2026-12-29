@@ -17,6 +17,7 @@ import sys
 import unittest
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -148,16 +149,47 @@ class GeometryTests(unittest.TestCase):
                     x0, y0, x1, y1 = bounds_of(ring)
                     self.assertAlmostEqual(0.4, min(x1 - x0, y1 - y0), places=6)
 
-    def test_a_long_slot_is_split_by_bridges(self) -> None:
-        # Rows of 20 columns at 2 mm: 40.4 mm electrodes, 40.0 mm slots, two pieces of at most 31 mm.
-        result = generate_design(rectangle(4, 20, 2.0))
-        self.assertTrue(result["ok"], result["validation"]["errors"])
-        board = next(board for board in result["boards"].values() if board["role"] == "rows")
-        rings = slot_rings(board)
-        self.assertEqual(2 * 3, len(rings))
-        lengths = sorted(max(x1 - x0, y1 - y0) for x0, y0, x1, y1 in map(bounds_of, rings))
-        self.assertLessEqual(lengths[-1], slots.MAX_SEGMENT_MM + 1e-6)
-        self.assertAlmostEqual(lengths[0], lengths[-1], places=4)
+    def test_a_rectangular_fields_slots_over_4_cm_are_bridged_at_the_same_places(self) -> None:
+        # Rows of 20, 21, 32 and 64 columns at 2 mm: slots of 38.8, 40.8, 62.8 and 126.8 mm (each
+        # electrode reaches 0.2 mm past its last taxels, the slot ends 0.3 mm short of it).
+        for columns, pieces in ((20, 1), (21, 2), (32, 2), (64, 4)):
+            result = generate_design(rectangle(4, columns, 2.0))
+            self.assertTrue(result["ok"], result["validation"]["errors"])
+            board = next(board for board in result["boards"].values() if board["role"] == "rows")
+            boxes = [(min(b[0], b[2]), max(b[0], b[2]), round(b[1], 3)) for b in map(bounds_of, slot_rings(board))]
+            by_slot = {}
+            for low, high, across in boxes:
+                by_slot.setdefault(across, []).append((round(low, 4), round(high, 4)))
+            with self.subTest(columns=columns):
+                self.assertEqual([pieces] * 3, [len(slot) for slot in by_slot.values()])
+                places = [sorted(slot) for slot in by_slot.values()]
+                self.assertEqual([places[0]] * 3, places)
+                self.assertAlmostEqual(2.0 * columns - 1.0 + 0.4 - 0.6, places[0][-1][1] - places[0][0][0], places=3)
+                self.assertLessEqual(max(high - low for low, high in places[0]), 40.0 + 1e-6)
+                for (_, end), (start, _) in zip(places[0], places[0][1:]):
+                    self.assertAlmostEqual(slots.BRIDGE_MM, start - end, places=3)
+                record = board["construction"]["electrode_slots"]
+                self.assertEqual((40.0, 1.0), (record["maximum_piece_mm"], record["bridge_mm"]))
+
+    def test_any_other_fields_slots_have_no_bridge(self) -> None:
+        # The user's decision of 2026-12-28: bridges at the uneven places of a tapered field disturb the signal.
+        longest = 0.0
+        for ident in ("arx-x5-2mm", "umi-pointed-tip2-2mm", "agilex-piper-2mm"):
+            design, _ = library_design(ident)
+            self.assertIsNotNone(design["matrix"]["mask"])
+            design["matrix"]["slots"] = True
+            result = generate_design(design)
+            self.assertTrue(result["ok"], result["validation"]["errors"])
+            for key, board in result["boards"].items():
+                rings = slot_rings(board)
+                stack = 1 if board["role"] == "rows" else 0  # across the slots, in the board's own frame
+                gaps = {round(bounds_of(ring)[stack], 3) for ring in rings}
+                with self.subTest(sensor=ident, board=key):
+                    self.assertEqual(len(rings), len(gaps))  # one whole slot in each gap that has one
+                    record = board["construction"]["electrode_slots"]
+                    self.assertEqual((None, None), (record["maximum_piece_mm"], record["bridge_mm"]))
+                    longest = max([longest, *(max(x1 - x0, y1 - y0) for x0, y0, x1, y1 in map(bounds_of, rings))])
+        self.assertGreater(longest, slots.MAX_SEGMENT_MM)
 
     def test_the_coverlay_opens_one_window_over_the_slotted_field(self) -> None:
         # At 2 mm each electrode has its own coverlay window; a slot would cut each bridge between two into slivers, so
@@ -311,6 +343,26 @@ class FitOptionTests(unittest.TestCase):
         self.assertNotIn("slots", fit.design_for(4, 4, 2.0, 2.0, fit.parse_options({}), "rows_top", "default")["matrix"])
         custom = fit.design_for(4, 4, 2.0, 2.0, fit.parse_options({"slots": "between", "slot_width_mm": 0.4}), "rows_top", "default")
         self.assertEqual(0.4, custom["matrix"]["slot_width_mm"])
+
+
+class PreviewTests(unittest.TestCase):
+    def test_the_preview_draws_the_slots_over_the_coverlay_window(self) -> None:
+        # The window over the whole field hid the slots drawn before it (the user's report of 2026-12-28: no slots on the
+        # Row and Column cards, slots in the stacked view); with nothing drawn after them, they show in every view.
+        masked, _ = library_design("arx-x5-2mm")
+        masked["matrix"]["slots"] = True
+        for name, design in (("rectangle", rectangle(6, 5, 2.0)), ("masked", masked)):
+            result = generate_design(design)
+            self.assertTrue(result["ok"], result["validation"]["errors"])
+            for key, board in result["boards"].items():
+                root = ElementTree.fromstring(board["svg"])
+                drawn = [node.get("class") for node in root.find("{http://www.w3.org/2000/svg}g") if node.get("class") != "pin1-marker"]
+                count = board["outline"]["electrode_slots"]
+                with self.subTest(design=name, board=key):
+                    self.assertGreater(count, 0)
+                    self.assertEqual(["cutout"] * count, drawn[-count:])
+                    self.assertEqual(len(board["outline"]["cutouts"]), drawn.count("cutout"))
+                    self.assertIn("opening", drawn[:-count])
 
 
 class ExportTests(unittest.TestCase):

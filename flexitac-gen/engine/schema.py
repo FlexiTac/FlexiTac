@@ -386,7 +386,7 @@ def field_specs(profile: Mapping[str, Any] | None = None) -> dict[str, dict[str,
             "as the original FlexiTac pad has them, so each electrode strip bends on its own. Each slot is centred in its "
             f"gap with {SLOT_CLEARANCE_MM:g} mm (JLCPCB's copper to slots for the laser-cut outline) to the copper on both "
             f"sides, at least {SLOT_MIN_WIDTH_MM:g} mm wide (by default the widest the gap allows; matrix.slot_width_mm), "
-            "with round ends, along the length the two electrodes share; longer than 31 mm it is split by 1 mm bridges. "
+            "with round ends, along the length the two electrodes share; in a rectangular field one longer than 40 mm is split by 1 mm bridges, in a masked field none is. "
             "False, null or absent: no slots (the key is left out of the design, so its build id holds)."
         ),
     }
